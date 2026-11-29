@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { ServiceUnavailableException } from "@nestjs/common";
-import { paymentSignal } from "../../../shared-kernel/payment-monitoring";
+import { paymentSignal } from "../../../monitoring/payment-monitoring";
 
 // These PostgreSQL errors confirm rollback. A lost connection during COMMIT does not.
 const rollbackCodes = new Set(["40001", "40P01", "55P03"]);

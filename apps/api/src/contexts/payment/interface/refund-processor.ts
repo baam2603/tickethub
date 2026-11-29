@@ -1,13 +1,14 @@
-import { isIP } from "node:net";
+import { VnpayQueryGateway } from "../infrastructure/vnpay-query.gateway";
 import {
   flushPaymentMonitoring,
   initializePaymentMonitoring,
   paymentSignal,
-} from "../../../shared-kernel/payment-monitoring";
+} from "../../../monitoring/payment-monitoring";
 /**
  * Tien trinh nen: tieu thu outbox REFUND_REQUESTED va goi API hoan tien VNPay.
  * Can ENABLE_VNPAY_REFUND_PROCESSING=true va thong tin dang nhap VNPay that.
  */
+import { readVnpayMerchantIp } from "../infrastructure/vnpay-merchant-ip";
 import { env } from "../../../config/env.config";
 import { sqlClient } from "../../../database/db";
 import { ProcessRefundRequestsUseCase } from "../application/process-refund-requests.use-case";
@@ -23,13 +24,10 @@ async function main() {
     VNPAY_HASH_SECRET: env.VNPAY_HASH_SECRET,
   });
 
-  if (!isIP(env.VNPAY_REFUND_IP))
-    throw new Error("Set VNPAY_REFUND_IP to the merchant's configured IP");
-  if (
-    env.NODE_ENV === "production" &&
-    new URL(env.VNPAY_API_URL).protocol !== "https:"
-  )
-    throw new Error("Production VNPay refund endpoint requires HTTPS");
+  const endpoint = new URL(env.VNPAY_API_URL);
+  if (endpoint.protocol !== "https:")
+    throw new Error("VNPay refund endpoint requires HTTPS");
+  const refundIp = readVnpayMerchantIp();
 
   const useCase = new ProcessRefundRequestsUseCase(
     new DrizzleRefundProcessingStore(),
@@ -38,8 +36,9 @@ async function main() {
       tmnCode: env.VNPAY_TMN_CODE,
       hashSecret: env.VNPAY_HASH_SECRET,
     }),
-    { ipAddress: env.VNPAY_REFUND_IP, createBy: "tickethub-system" },
-    { log() {}, warn() {}, error() {} },
+    { ipAddress: refundIp, createBy: "tickethub-system" },
+    console,
+    new VnpayQueryGateway(),
   );
   const result = await useCase.run();
   console.log(
@@ -54,8 +53,10 @@ async function main() {
 }
 
 main()
-  .catch(() => {
-    paymentSignal("vnpay.refund.worker_failed", "error");
+  .catch((error: unknown) => {
+    paymentSignal("vnpay.refund.worker_failed", "error", {
+      error: error instanceof Error ? error.message : String(error),
+    });
     process.exitCode = 1;
   })
   .finally(async () => {

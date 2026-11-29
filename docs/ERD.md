@@ -120,6 +120,7 @@ erDiagram
         varchar venue_name
         text venue_address
         varchar city
+        varchar map_key
         timestamptz start_time
         timestamptz end_time
         timestamptz gate_opening_time
@@ -142,6 +143,7 @@ erDiagram
         int held_count
         int sold_count
         boolean is_seated
+        varchar map_zone
         timestamptz sale_start_time
         timestamptz sale_end_time
         int max_per_order
@@ -431,6 +433,7 @@ Lưu thông tin sự kiện, địa điểm và chính sách hoàn vé.
 | venue_name          | VARCHAR(255) | NOT NULL                                                                                                                 | Tên địa điểm tổ chức                                   |
 | venue_address       | TEXT         | NOT NULL                                                                                                                 | Địa chỉ địa điểm                                       |
 | city                | VARCHAR(100) | NOT NULL                                                                                                                 | Tỉnh hoặc thành phố                                    |
+| map_key             | VARCHAR(100) | NULL                                                                                                                     | Khóa sơ đồ khu vực phía web                            |
 | start_time          | TIMESTAMPTZ  | NOT NULL                                                                                                                 | Thời gian bắt đầu sự kiện                              |
 | end_time            | TIMESTAMPTZ  | NOT NULL CHECK (end_time > start_time)                                                                                   | Thời gian kết thúc sự kiện                             |
 | gate_opening_time   | TIMESTAMPTZ  | NOT NULL CHECK (gate_opening_time <= start_time)                                                                         | Thời gian mở cổng soát vé                              |
@@ -469,6 +472,7 @@ Phân hạng vé, định giá và kiểm soát số lượng phát hành.
 | held_count      | INT           | NOT NULL DEFAULT 0 CHECK (held_count >= 0)       | Số vé đang được giữ tạm thời           |
 | sold_count      | INT           | NOT NULL DEFAULT 0 CHECK (sold_count >= 0)       | Số vé đã thanh toán thành công         |
 | is_seated       | BOOLEAN       | NOT NULL DEFAULT true                            | true nếu có số ghế, false nếu khu đứng |
+| map_zone        | VARCHAR(50)   | NULL                                             | Mã khu trên sơ đồ của sự kiện          |
 | sale_start_time | TIMESTAMPTZ   | NOT NULL                                         | Thời điểm bắt đầu bán                  |
 | sale_end_time   | TIMESTAMPTZ   | NOT NULL CHECK (sale_end_time > sale_start_time) | Thời điểm kết thúc bán                 |
 | max_per_order   | INT           | NOT NULL DEFAULT 6 CHECK (max_per_order > 0)     | Giới hạn vé trên mỗi đơn hàng          |
@@ -516,21 +520,21 @@ CREATE INDEX idx_seats_hold_expiry ON seats(status, hold_expires_at) WHERE statu
 
 Lưu thông tin đơn hàng và thời hạn thanh toán.
 
-| Cột             | Kiểu          | Ràng buộc                                                                                                                                        | Diễn giải                                                                              |
-| :-------------- | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
-| id              | UUID          | PRIMARY KEY DEFAULT gen_random_uuid()                                                                                                            | Khóa chính                                                                             |
-| order_code      | VARCHAR(32)   | NOT NULL UNIQUE                                                                                                                                  | Mã đơn hàng hiển thị                                                                   |
-| user_id         | UUID          | NOT NULL REFERENCES users(id)                                                                                                                    | Người mua (Bắt buộc vai trò BUYER)                                                     |
-| event_id        | UUID          | NOT NULL REFERENCES events(id)                                                                                                                   | Sự kiện                                                                                |
-| total_amount    | NUMERIC(14,2) | NOT NULL CHECK (total_amount >= 0)                                                                                                               | Tổng tiền gốc                                                                          |
-| discount_amount | NUMERIC(14,2) | NOT NULL DEFAULT 0 CHECK (discount_amount >= 0)                                                                                                  | Số tiền giảm                                                                           |
-| final_amount    | NUMERIC(14,2) | NOT NULL CHECK (final_amount >= 0)                                                                                                               | Số tiền thực trả                                                                       |
-| status          | VARCHAR(40)   | NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PAID', 'EXPIRED', 'FAILED', 'CANCELLED', 'REFUNDED', 'PAYMENT_EXPIRED_REFUND_PENDING')) | Trạng thái đơn (`PAYMENT_EXPIRED_REFUND_PENDING`: thanh toán muộn, chờ hoàn tiền 100%) |
-| expires_at      | TIMESTAMPTZ   | NOT NULL                                                                                                                                         | Thời điểm hết hạn giữ chỗ                                                              |
-| paid_at         | TIMESTAMPTZ   | NULL                                                                                                                                             | Thời điểm hoàn tất thanh toán                                                          |
-| voucher_code    | VARCHAR(50)   | NULL                                                                                                                                             | Mã giảm giá                                                                            |
-| created_at      | TIMESTAMPTZ   | NOT NULL DEFAULT now()                                                                                                                           | Thời điểm tạo                                                                          |
-| updated_at      | TIMESTAMPTZ   | NOT NULL DEFAULT now()                                                                                                                           | Thời điểm cập nhật cuối                                                                |
+| Cột             | Kiểu          | Ràng buộc                                       | Diễn giải                                                                              |
+| :-------------- | :------------ | :---------------------------------------------- | :------------------------------------------------------------------------------------- |
+| id              | UUID          | PRIMARY KEY DEFAULT gen_random_uuid()           | Khóa chính                                                                             |
+| order_code      | VARCHAR(32)   | NOT NULL UNIQUE                                 | Mã đơn hàng hiển thị                                                                   |
+| user_id         | UUID          | NOT NULL REFERENCES users(id)                   | Người mua (Bắt buộc vai trò BUYER)                                                     |
+| event_id        | UUID          | NOT NULL REFERENCES events(id)                  | Sự kiện                                                                                |
+| total_amount    | NUMERIC(14,2) | NOT NULL CHECK (total_amount >= 0)              | Tổng tiền gốc                                                                          |
+| discount_amount | NUMERIC(14,2) | NOT NULL DEFAULT 0 CHECK (discount_amount >= 0) | Số tiền giảm                                                                           |
+| final_amount    | NUMERIC(14,2) | NOT NULL CHECK (final_amount >= 0)              | Số tiền thực trả                                                                       |
+| status          | VARCHAR(40)   | NOT NULL DEFAULT 'PENDING'                      | Trạng thái đơn (`PAYMENT_EXPIRED_REFUND_PENDING`: thanh toán muộn, chờ hoàn tiền 100%) |
+| expires_at      | TIMESTAMPTZ   | NOT NULL                                        | Thời điểm hết hạn giữ chỗ                                                              |
+| paid_at         | TIMESTAMPTZ   | NULL                                            | Thời điểm hoàn tất thanh toán                                                          |
+| voucher_code    | VARCHAR(50)   | NULL                                            | Mã giảm giá                                                                            |
+| created_at      | TIMESTAMPTZ   | NOT NULL DEFAULT now()                          | Thời điểm tạo                                                                          |
+| updated_at      | TIMESTAMPTZ   | NOT NULL DEFAULT now()                          | Thời điểm cập nhật cuối                                                                |
 
 > **Ràng buộc nghiệp vụ toàn vẹn (Integrity Constraint)**: Cột `user_id` chỉ liên kết với bản ghi người dùng có `role = 'BUYER'`. Các tài khoản có vai trò `ADMIN`, `ORGANIZER` hoặc `GATE_STAFF` bị cấm tạo đơn hàng và sở hữu vé cá nhân nhằm ngăn ngừa xung đột lợi ích và găm vé nội bộ.
 
@@ -821,11 +825,83 @@ GROUP BY e.id, e.organizer_id, e.title;
 CREATE UNIQUE INDEX idx_mv_event_sales_id ON mv_event_sales_summary(event_id);
 ```
 
+## Bổ sung schema tuần 5
+
+### organizer_staff
+
+Sở hữu tài khoản nhân viên theo BTC, không cho BTC nhận quản lý tài khoản tùy ý chỉ bằng email/userId.
+
+| Cột          | Kiểu        | Ràng buộc                       | Ý nghĩa                  |
+| ------------ | ----------- | ------------------------------- | ------------------------ |
+| user_id      | UUID        | PK, FK users                    | Nhân viên do BTC quản lý |
+| organizer_id | UUID        | NOT NULL, FK organizer_profiles | BTC sở hữu               |
+| created_at   | TIMESTAMPTZ | NOT NULL                        | Thời điểm tạo            |
+
+### gate_checkin_logs
+
+Nhật ký append-only cho cả QR và thủ công. ID lịch sử không có FK cascade, cùng nguyên tắc với audit_log, để không sửa hoặc mất log khi tài nguyên thay đổi.
+
+| Cột           | Kiểu         | Ràng buộc | Ý nghĩa                                    |
+| ------------- | ------------ | --------- | ------------------------------------------ |
+| id            | UUID         | PK        | Mã log                                     |
+| event_id      | UUID         | NULL      | Sự kiện, null nếu QR không xác định được   |
+| ticket_id     | UUID         | NULL      | Vé đã xác định                             |
+| gate_id       | UUID         | NULL      | Cổng đã xác định                           |
+| staff_id      | UUID         | NOT NULL  | Nhân viên thực hiện                        |
+| staff_name    | TEXT         | NULL      | Tên nhân viên lúc ghi log (migration 0006) |
+| method        | VARCHAR(20)  | NOT NULL  | QR hoặc MANUAL                             |
+| outcome       | VARCHAR(20)  | NOT NULL  | SUCCESS hoặc REJECTED                      |
+| reason        | TEXT         | NULL      | Lý do tra cứu thủ công                     |
+| error_code    | VARCHAR(100) | NULL      | Mã từ chối                                 |
+| checked_in_at | TIMESTAMPTZ  | NOT NULL  | Thời điểm thao tác                         |
+
+### report_exports
+
+Hàng đợi xuất báo cáo bền vững trong PostgreSQL; dữ liệu file nằm ngoài thư mục public.
+
+| Cột           | Kiểu         | Ràng buộc                       | Ý nghĩa                            |
+| ------------- | ------------ | ------------------------------- | ---------------------------------- |
+| id            | UUID         | PK                              | Mã job                             |
+| requested_by  | UUID         | NOT NULL, FK users              | Người yêu cầu                      |
+| organizer_id  | UUID         | NOT NULL, FK organizer_profiles | BTC sở hữu                         |
+| event_id      | UUID         | NOT NULL, FK events             | Sự kiện                            |
+| format        | VARCHAR(10)  | NOT NULL                        | csv/xlsx                           |
+| status        | VARCHAR(20)  | NOT NULL                        | Trạng thái job                     |
+| attempt_id    | UUID         | NULL                            | Fencing token mỗi lần claim        |
+| file_name     | VARCHAR(100) | NULL                            | Tên file nội bộ do worker tạo      |
+| retry_count   | INTEGER      | NOT NULL                        | Số lần lỗi                         |
+| error_message | TEXT         | NULL                            | Thông báo lỗi công khai đã rút gọn |
+| next_retry_at | TIMESTAMPTZ  | NOT NULL                        | Thời điểm thử lại                  |
+| expires_at    | TIMESTAMPTZ  | NULL                            | Hạn tải file                       |
+| created_at    | TIMESTAMPTZ  | NOT NULL                        | Ngày tạo                           |
+| updated_at    | TIMESTAMPTZ  | NOT NULL                        | Ngày cập nhật/lease                |
+
+Migration 0007_w05_operations.sql tạo MV thực tế: mv_event_sales_summary và mv_event_ticket_sales. Migration tổng hợp riêng orders, refunds, tickets trước khi join, tránh nhân doanh thu khi đơn có nhiều vé hoặc nhiều refund. Worker refresh hai MV bằng CONCURRENTLY dưới advisory lock để tránh nhiều worker refresh trùng. MV không được ánh xạ thành pgTable vì chỉ đọc qua SQL tĩnh.
+
+Các view báo cáo chỉ tính đơn có `paid_at` và không lưu thông tin định danh người mua (họ tên, email, số điện thoại, mã tài khoản). API làm mới view mỗi 5 phút, ngoài worker.
+
+### Mở rộng report_exports và MV báo cáo (0007)
+
+| Cột            | Kiểu        | Ràng buộc | Ý nghĩa                                                    |
+| -------------- | ----------- | --------- | ---------------------------------------------------------- |
+| from_date      | DATE        | NULL      | Ngày đầu kỳ theo giờ Việt Nam                              |
+| to_date        | DATE        | NULL      | Ngày cuối kỳ, bao gồm trọn ngày                            |
+| ticket_type_id | UUID        | NULL      | Bộ lọc hạng vé snapshot, không FK để không mất lịch sử job |
+| voucher_code   | VARCHAR(50) | NULL      | Bộ lọc mã giảm giá chuẩn hóa chữ hoa                       |
+
+CHECK report_exports_period_check yêu cầu hai ngày cùng null hoặc cùng có giá trị và from_date <= to_date.
+Migration 0007 tạo mv_event_report_daily, tổng hợp độc lập tiền thu/ngày thanh toán, hoàn/ngày hoàn tất và vé/nhóm ngày thanh toán.
+Migration 0007 tạo mv_event_report_facts theo đơn/hạng vé/ngày/loại dòng tiền, kèm voucher và không kèm thông tin người mua.
+Phân bổ giữ tổng tiền chính xác đến cent; hoàn theo vé không nhân tiền theo số vé của đơn.
+Worker refresh cả bốn MV trong cùng transaction repeatable read/advisory lock; unique index hỗ trợ CONCURRENTLY.
+MV chỉ đọc qua SQL, không ánh xạ thành pgTable. Hoàn tất file ghi outbox REPORT_EXPORT_COMPLETED trong cùng transaction;
+không thêm PII vào payload outbox, chỉ exportId.
+
 ## Schema UC11
 
 ### reconciliation_reports
 
-Migration 0006 lưu kết quả đối soát VNPay gần nhất theo sự kiện và đặt chỉ mục duy nhất trên `payouts.event_id`. Chạy migration sau khi đã xử lý các lệnh chi trả trùng sự kiện theo lịch sử kiểm toán.
+Migration 0008 lưu kết quả đối soát VNPay gần nhất theo sự kiện và đặt chỉ mục duy nhất trên `payouts.event_id`. Chạy migration sau khi đã xử lý các lệnh chi trả trùng sự kiện theo lịch sử kiểm toán.
 
 | Cột               | Kiểu        | Ràng buộc          | Mô tả                                                          |
 | ----------------- | ----------- | ------------------ | -------------------------------------------------------------- |
@@ -838,7 +914,7 @@ Migration 0006 lưu kết quả đối soát VNPay gần nhất theo sự kiện
 
 ### reconciliation_cases
 
-Mỗi lần nhập báo cáo có sai lệch tạo một phiếu. Bản nhập lặp của cùng kết quả dùng lại phiếu. Migration 0006 lưu bằng chứng JSONB độc lập với báo cáo gần nhất.
+Mỗi lần nhập báo cáo có sai lệch tạo một phiếu. Bản nhập lặp của cùng kết quả dùng lại phiếu. Migration 0008 lưu bằng chứng JSONB độc lập với báo cáo gần nhất.
 
 | Cột           | Kiểu        | Mô tả                           |
 | ------------- | ----------- | ------------------------------- |
@@ -853,7 +929,7 @@ Mỗi lần nhập báo cáo có sai lệch tạo một phiếu. Bản nhập l�
 
 ### admin_settlement_exports
 
-Hàng đợi xuất CSV và Excel của Admin, xử lý bởi settlement worker. Migration 0006 tạo bảng này.
+Hàng đợi xuất CSV và Excel của Admin, xử lý bởi settlement worker. Migration 0008 tạo bảng này.
 
 | Cột          | Kiểu        | Mô tả                                |
 | ------------ | ----------- | ------------------------------------ |

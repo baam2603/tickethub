@@ -7,7 +7,7 @@ import {
   flushPaymentMonitoring,
   initializePaymentMonitoring,
   paymentSignal,
-} from "../../shared-kernel/payment-monitoring";
+} from "../../monitoring/payment-monitoring";
 import { MAX_REPORT_BYTES } from "./infrastructure/vnpay-report";
 
 async function main() {

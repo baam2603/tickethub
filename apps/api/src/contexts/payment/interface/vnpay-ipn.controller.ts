@@ -1,4 +1,4 @@
-import { paymentSignal } from "../../../shared-kernel/payment-monitoring";
+import { paymentSignal } from "../../../monitoring/payment-monitoring";
 import {
   Controller,
   Get,
@@ -69,17 +69,30 @@ export class VnpayIpnController {
       params[key] = value;
     }
 
+    // Đủ để lần ra giao dịch; chữ ký không bao giờ vào log.
+    const transactionRef = params.vnp_TxnRef ?? "unknown";
     try {
       const decision = await this.ipnService.process(params);
 
-      if (decision === "MANUAL_REVIEW") {
-        paymentSignal("vnpay.ipn.manual_review", "warning");
-      }
-
+      if (
+        ["MANUAL_REVIEW", "INVALID_SIGNATURE", "AMOUNT_MISMATCH"].includes(
+          decision,
+        )
+      )
+        paymentSignal("vnpay.ipn.review_required", "warning", {
+          decision,
+          transactionRef,
+        });
       return toVnpayResponse(decision);
-    } catch {
-      paymentSignal("vnpay.ipn.processing_failed", "error");
-
+    } catch (error) {
+      const detail =
+        error instanceof Error ? (error.stack ?? error.message) : String(error);
+      paymentSignal("vnpay.ipn.processing_failed", "error", {
+        transactionRef,
+        error: params.vnp_SecureHash
+          ? detail.replaceAll(params.vnp_SecureHash, "[redacted]")
+          : detail,
+      });
       return {
         RspCode: "99",
         Message: "Unknown error",

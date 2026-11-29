@@ -39,10 +39,25 @@ export interface QrTicketRecord {
   eventStatus: string;
 }
 
-export interface GateEventRef {
-  id: string;
+export interface GateStaffRecord {
+  fullName: string;
   status: string;
+  role: string;
+}
+
+export interface GateEventRecord {
+  id: string;
   title: string;
+  status: string;
+  gateOpeningTime: Date;
+  endTime: Date;
+}
+
+export interface CheckInState {
+  status: string;
+  checkedInAt: Date | null;
+  gateId: string | null;
+  checkedInBy: string | null;
 }
 
 export interface TicketSeatFields {
@@ -52,41 +67,27 @@ export interface TicketSeatFields {
   seatNumber: string | null;
 }
 
-export interface ScanTicketDetails extends TicketSeatFields {
-  ticketCode: string;
-  ticketTypeName: string;
-  buyerName: string;
-}
-
-export interface CheckedInTicket {
+export interface GateTicketRecord extends TicketSeatFields, CheckInState {
   id: string;
   ticketCode: string;
-  status: string;
-  checkedInAt: Date;
-  gateId: string | null;
-}
-
-export interface TicketStateRow {
-  id: string;
-  status: string;
-  checkedInAt: Date | null;
-  checkedInBy: string | null;
-}
-
-export interface LookupTicketRow extends TicketSeatFields {
-  id: string;
+  orderId: string;
   userId: string;
-  status: string;
-  ticketCode: string;
-  buyerPhone: string | null;
-  buyerEmail: string | null;
   buyerName: string;
+  buyerPhone: string | null;
+  buyerEmail: string;
   ticketTypeName: string;
 }
 
-export interface CheckInActor {
-  staffUserId: string;
-  staffRole: string;
+export type CheckInMethod = "QR" | "MANUAL";
+
+export interface CheckInAttempt {
+  eventId: string | null;
+  ticketId: string | null;
+  gateId: string | null;
+  staffId: string;
+  staffName: string | null;
+  method: CheckInMethod;
+  reason: string | null;
 }
 
 export interface MyTicketRow {

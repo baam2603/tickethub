@@ -1,5 +1,9 @@
 import type { RefundGateway } from "../domain/refund-gateway";
 import {
+  REFUND_BLOCKED_DELAY_MS,
+  REFUND_PENDING_LIMIT_MS,
+  REFUND_PENDING_POLL_MS,
+  refundProgress,
   orderBecomesRefunded,
   parseRefundRequestedPayload,
   refundOrderInfo,
@@ -45,6 +49,13 @@ export class ProcessRefundRequestsUseCase {
     private readonly gateway: RefundGateway,
     private readonly config: RefundProcessorConfig,
     private readonly logger: ProcessLogger,
+    private readonly query?: {
+      queryTransaction(input: {
+        transactionRef: string;
+        transactionDate: string;
+        ipAddress: string;
+      }): Promise<Record<string, string>>;
+    },
   ) {}
 
   async run(limit = 10): Promise<RefundRunResult> {
@@ -101,7 +112,7 @@ export class ProcessRefundRequestsUseCase {
       return "failed";
     }
 
-    const ctx = await this.store.loadContext(payload);
+    const ctx = await this.store.loadContext(payload, event.verifying);
     if (!ctx || ctx.pendingRefunds.length !== payload.refundIds.length) {
       await this.store.failEvent(
         event.id,
@@ -122,18 +133,32 @@ export class ProcessRefundRequestsUseCase {
     }
 
     // Danh dau PROCESSING truoc khi goi VNPay: neu tien trinh chet giua chung se khong bi gui lai
-    if (
-      !(await this.store.markRefundsProcessing(payload.refundIds, new Date()))
-    ) {
-      await this.store.failEvent(
-        event.id,
-        "Refund rows are not PENDING",
+    if (!event.verifying) {
+      const marked = await this.store.markRefundsProcessing(
+        payload.refundIds,
         new Date(),
       );
-      return "failed";
+      if (marked === "BLOCKED") {
+        await this.store.defer(
+          event.id,
+          new Date(Date.now() + REFUND_BLOCKED_DELAY_MS),
+        );
+        this.logger.warn(
+          `[Refund] Waiting for an earlier refund of the order: ${event.id}`,
+        );
+        return "retried";
+      }
+      if (marked === "INVALID") {
+        await this.store.failEvent(
+          event.id,
+          "Refund rows are not PENDING",
+          new Date(),
+        );
+        return "failed";
+      }
     }
 
-    const gatewayResult = await this.gateway.refund({
+    const request = {
       requestId: event.id.replace(/-/g, ""),
       transactionType: refundTransactionType(payload.isPartial),
       transactionRef: ctx.transaction.transactionRef,
@@ -144,9 +169,12 @@ export class ProcessRefundRequestsUseCase {
       ),
       transactionNo: ctx.transaction.providerTxNumber ?? "0",
       createBy: this.config.createBy,
-      orderInfo: refundOrderInfo(ctx.order.orderCode),
+      orderInfo: refundOrderInfo(event.id.replace(/-/g, "")),
       ipAddress: this.config.ipAddress,
-    });
+    };
+    const gatewayResult = event.verifying
+      ? await this.verifyRefund(request)
+      : await this.gateway.refund(request);
 
     switch (gatewayResult.kind) {
       case "SUCCESS":
@@ -160,6 +188,29 @@ export class ProcessRefundRequestsUseCase {
         });
         this.logger.log(`[Refund] Completed ${event.id}`);
         return "completed";
+
+      case "PENDING": {
+        // Lần gửi đầu chưa quá hạn; khi xác minh thì tính từ lúc đã gửi.
+        const sentAt = event.verifying
+          ? ctx.pendingRefunds[0]!.updatedAt.getTime()
+          : Date.now();
+        if (Date.now() - sentAt > REFUND_PENDING_LIMIT_MS) {
+          await this.store.failEvent(
+            event.id,
+            "REFUND_PENDING_MANUAL_REVIEW",
+            new Date(),
+          );
+          this.logger.error(`[Refund] Manual review required: ${event.id}`);
+          return "failed";
+        }
+        // Đã có bằng chứng từ VNPay nên đếm lại số lần xác minh thất bại.
+        await this.store.scheduleVerification(
+          event.id,
+          0,
+          new Date(Date.now() + REFUND_PENDING_POLL_MS),
+        );
+        return "retried";
+      }
 
       case "REJECTED":
         await this.store.reject({
@@ -191,7 +242,25 @@ export class ProcessRefundRequestsUseCase {
         return giveUp ? "failed" : "retried";
       }
 
-      default:
+      default: {
+        const attempts = event.retryCount + 1;
+        if (this.query) {
+          if (shouldRetryRefund(attempts)) {
+            await this.store.scheduleVerification(
+              event.id,
+              attempts,
+              new Date(Date.now() + refundRetryDelayMs(attempts)),
+            );
+            return "retried";
+          }
+          await this.store.failEvent(
+            event.id,
+            "REFUND_QUERYDR_MANUAL_REVIEW",
+            new Date(),
+          );
+          this.logger.error(`[Refund] Manual review required: ${event.id}`);
+          return "failed";
+        }
         await this.store.annotateUncertain(
           event.id,
           `Uncertain outcome, manual reconciliation required: ${gatewayResult.reason}`,
@@ -201,6 +270,41 @@ export class ProcessRefundRequestsUseCase {
           `[Refund] Uncertain outcome ${event.id}: ${gatewayResult.reason}. NOT retrying automatically`,
         );
         return "uncertain";
+      }
     }
+  }
+  private async verifyRefund(
+    request: Parameters<RefundGateway["refund"]>[0],
+  ): ReturnType<RefundGateway["refund"]> {
+    try {
+      const result = await this.query?.queryTransaction(request);
+      if (
+        result?.vnp_ResponseCode === "00" &&
+        result.vnp_TransactionType === request.transactionType &&
+        result.vnp_Amount === String(request.amountVnd * 100) &&
+        (request.transactionType !== "03" ||
+          result.vnp_OrderInfo === request.orderInfo)
+      ) {
+        const progress = refundProgress(result.vnp_TransactionStatus ?? "");
+        if (progress === "PENDING") return { kind: "PENDING" };
+        if (progress === "REJECTED")
+          return { kind: "REJECTED", code: "09", message: "Refund rejected" };
+        if (
+          progress === "DONE" &&
+          /^\d{1,15}$/.test(result.vnp_TransactionNo ?? "")
+        ) {
+          return {
+            kind: "SUCCESS",
+            providerRefundRef: result.vnp_TransactionNo!,
+          };
+        }
+      }
+    } catch {
+      // Chưa xác minh được kết quả. Không gọi lại Refund.
+    }
+    return {
+      kind: "UNKNOWN",
+      reason: "Refund requires verified QueryDR evidence",
+    };
   }
 }

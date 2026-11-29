@@ -26,6 +26,7 @@ export const EnvSchema = z
     JWT_SECRET: z.string().min(32).default(DEV_JWT_SECRET),
     JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
     JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
+    VNPAY_REFUND_IP: z.string().optional(),
     VNPAY_TMN_CODE: z.string().default("TEST_TMN_CODE"),
     VNPAY_HASH_SECRET: z.string().default("TEST_HASH_SECRET"),
     VNPAY_URL: z
@@ -48,7 +49,6 @@ export const EnvSchema = z
       .optional(),
     ENABLE_VNPAY_IPN_PROCESSING: z.enum(["true", "false"]).default("false"),
     ENABLE_VNPAY_REFUND_PROCESSING: z.enum(["true", "false"]).default("false"),
-    VNPAY_REFUND_IP: z.string().default("127.0.0.1"),
     VNPAY_RETURN_URL: z
       .string()
       .url()
@@ -128,7 +128,7 @@ export const EnvSchema = z
       }
       if (
         config.ENABLE_VNPAY_REFUND_PROCESSING === "true" &&
-        (!isIP(config.VNPAY_REFUND_IP) ||
+        (!isIP(config.VNPAY_REFUND_IP ?? "") ||
           isAllowedIp(
             parseIpAllowlist("127.0.0.0/8,::1"),
             config.VNPAY_REFUND_IP,

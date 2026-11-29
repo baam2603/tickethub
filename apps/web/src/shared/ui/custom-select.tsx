@@ -1,8 +1,8 @@
-// apps/web/src/components/ui/custom-select.tsx
 "use client";
 
 import { useState, useRef, useEffect, useId } from "react";
 import { ChevronDown, Check } from "lucide-react";
+import { cn } from "@/shared/lib/utils";
 
 export interface SelectOption {
   value: string;
@@ -19,6 +19,10 @@ interface CustomSelectProps {
   className?: string;
   disabled?: boolean;
   id?: string;
+  /** Ô nằm thẳng trên nền xám: nền trắng, viền và bóng. */
+  surface?: boolean;
+  /** Danh sách mở ra canh theo mép trái hoặc phải của ô. */
+  align?: "start" | "end";
 }
 
 export function CustomSelect({
@@ -30,6 +34,8 @@ export function CustomSelect({
   className = "",
   disabled = false,
   id: customId,
+  surface = false,
+  align = "start",
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -39,6 +45,14 @@ export function CustomSelect({
   const id = customId || autoId;
 
   const selectedOption = options.find((opt) => opt.value === value);
+
+  // Tiêu điểm ở lại trên ô nên trình duyệt không tự cuộn tới mục đang trỏ.
+  useEffect(() => {
+    if (!isOpen) return;
+    document
+      .getElementById(`${id}-option-${focusedIndex}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [isOpen, focusedIndex, id]);
 
   // Close on outside click
   useEffect(() => {
@@ -112,7 +126,10 @@ export function CustomSelect({
   };
 
   return (
-    <div className={`relative inline-block ${className}`} ref={containerRef}>
+    <div
+      className={`relative inline-block max-w-full ${className}`}
+      ref={containerRef}
+    >
       <button
         type="button"
         id={id}
@@ -130,26 +147,41 @@ export function CustomSelect({
           }
         }}
         onKeyDown={handleKeyDown}
-        className={`w-full h-10 px-3 rounded-md border border-input bg-background text-sm text-foreground text-left flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none hover:bg-secondary/40 ${
-          isOpen ? "ring-2 ring-ring" : ""
-        }`}
+        aria-activedescendant={
+          isOpen && focusedIndex >= 0
+            ? `${id}-option-${focusedIndex}`
+            : undefined
+        }
+        className={cn(
+          "flex h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-full bg-field px-5 text-left text-[15px] text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-solid disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
+          surface &&
+            "h-11 bg-background px-4 font-semibold shadow-md ring-1 ring-control-border hover:bg-muted",
+          isOpen && "outline-2 outline-primary outline-solid",
+        )}
       >
-        <span className="truncate flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           {selectedOption ? (
             <>
               {selectedOption.icon && (
                 <selectedOption.icon className="size-4 text-muted-foreground shrink-0" />
               )}
-              <span className="text-foreground font-normal">
+              <span
+                className={cn(
+                  "truncate text-foreground",
+                  !surface && "font-normal",
+                )}
+              >
                 {selectedOption.label}
               </span>
             </>
           ) : (
-            <span className="text-muted-foreground">{placeholder}</span>
+            <span className="truncate text-muted-foreground">
+              {placeholder}
+            </span>
           )}
         </span>
         <ChevronDown
-          className={`size-4 text-muted-foreground transition-transform duration-200 shrink-0 ${
+          className={`size-4 text-muted-foreground transition-transform duration-200 shrink-0 motion-reduce:transition-none ${
             isOpen ? "rotate-180" : ""
           }`}
           aria-hidden="true"
@@ -163,7 +195,12 @@ export function CustomSelect({
           role="listbox"
           aria-labelledby={id}
           tabIndex={-1}
-          className="absolute left-0 mt-1.5 w-full min-w-[200px] max-h-60 overflow-y-auto rounded-md border border-border bg-popover text-popover-foreground shadow-lg py-1 z-50 text-xs focus:outline-none"
+          className={cn(
+            "absolute z-50 mt-2 max-h-96 w-full min-w-50 overflow-y-auto rounded-3xl bg-popover p-2 text-[15px] text-popover-foreground shadow-sheet ring-1 ring-foreground/5 focus:outline-none",
+            align === "end" ? "right-0" : "left-0",
+            // Ô lọc trên nền xám hẹp hơn danh sách nên cho danh sách rộng riêng.
+            surface && "min-w-75",
+          )}
         >
           {options.map((opt, idx) => {
             const isSelected = opt.value === value;
@@ -179,19 +216,20 @@ export function CustomSelect({
                   setIsOpen(false);
                 }}
                 onMouseEnter={() => setFocusedIndex(idx)}
-                className={`flex items-center justify-between px-3 py-2 cursor-pointer transition-colors ${
-                  isFocused ? "bg-secondary text-foreground" : "text-foreground"
-                } ${isSelected ? "font-semibold bg-accent/30 text-primary" : ""}`}
-              >
-                <div className="flex items-center gap-2 truncate">
-                  {opt.icon && (
-                    <opt.icon className="size-3.5 text-muted-foreground shrink-0" />
-                  )}
-                  <span className="truncate">{opt.label}</span>
-                </div>
-                {isSelected && (
-                  <Check className="size-3.5 text-primary shrink-0 ml-2" />
+                id={`${id}-option-${idx}`}
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-center justify-between rounded-2xl px-4 py-2",
+                  isFocused && "bg-muted",
+                  isSelected && "font-semibold",
                 )}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  {opt.icon && (
+                    <opt.icon className="size-4 shrink-0 text-muted-foreground" />
+                  )}
+                  <span className="break-words">{opt.label}</span>
+                </div>
+                {isSelected && <Check className="ml-2 size-4 shrink-0" />}
               </li>
             );
           })}

@@ -1,7 +1,7 @@
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { db } from "../../database/db";
 import { outbox } from "../../database/schema";
-import { paymentSignal } from "../../shared-kernel/payment-monitoring";
+import { paymentSignal } from "../../monitoring/payment-monitoring";
 import {
   ApprovalIntentSchema,
   PAYOUT_APPROVAL_RETRY,

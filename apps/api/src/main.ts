@@ -1,5 +1,5 @@
 import { parseIpAllowlist, isAllowedIp } from "./config/ip-allowlist";
-import { initializePaymentMonitoring } from "./shared-kernel/payment-monitoring";
+import { initializePaymentMonitoring } from "./monitoring/payment-monitoring";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import {
@@ -36,6 +36,7 @@ async function bootstrap() {
   app.enableCors({
     origin: true,
     credentials: true,
+    methods: ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS", "PUT"],
   });
   app.enableShutdownHooks();
 

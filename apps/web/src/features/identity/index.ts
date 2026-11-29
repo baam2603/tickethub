@@ -13,3 +13,4 @@ export type {
   RegisterResponseData,
   CheckIdentifierResult,
 } from "./api/auth-api";
+export { HeaderActions } from "./ui/header-actions";

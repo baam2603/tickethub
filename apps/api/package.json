@@ -11,13 +11,15 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/database/migrate.ts",
     "db:seed": "tsx src/database/seed.ts",
+    "start:report-worker": "tsx src/contexts/operations/report.worker.ts",
     "start:email-worker": "tsx src/contexts/notification/interface/email.worker.ts",
     "start:outbox-dispatcher": "tsx src/contexts/notification/interface/outbox.dispatcher.ts",
     "start:outbox-recovery": "tsx src/contexts/notification/interface/outbox-recovery.ts",
     "start:refund-processor": "tsx src/contexts/payment/interface/refund-processor.ts",
+    "start:payment-email": "tsx src/contexts/payment/payment-email.worker.ts",
     "start:settlement-worker": "tsx src/contexts/payout/settlement.worker.ts",
     "reconcile:vnpay": "tsx src/contexts/payout/vnpay-reconciliation.ts",
-    "check:payment-monitoring": "tsx src/shared-kernel/check-payment-monitoring.ts"
+    "check:payment-monitoring": "tsx src/monitoring/check-payment-monitoring.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",

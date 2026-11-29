@@ -2,8 +2,24 @@ import { OrderStatus } from "@tickethub/shared";
 import type { RefundTransactionType } from "./refund-gateway";
 import { formatVnpayDate } from "./vnpay-date";
 
-export const MAX_REFUND_ATTEMPTS = 5;
+export const MAX_REFUND_ATTEMPTS = 3;
 export const REFUND_RETRY_BASE_MS = 30_000;
+/** Chờ khoản hoàn trước của cùng đơn có kết quả. */
+// shortcut: mỗi lượt lấy 10 sự kiện cũ nhất; nếu thường xuyên hơn 10 khoản bị chặn
+// thì lọc chúng ngay trong findPending.
+export const REFUND_BLOCKED_DELAY_MS = 5 * 60_000;
+/** Ngân hàng còn xử lý: hỏi lại mỗi giờ, quá 7 ngày thì chuyển xử lý tay. */
+export const REFUND_PENDING_POLL_MS = 60 * 60_000;
+export const REFUND_PENDING_LIMIT_MS = 7 * 24 * 60 * 60_000;
+
+/** Đọc `vnp_TransactionStatus` của một lệnh hoàn; null khi không nói lên kết quả. */
+export function refundProgress(
+  status: string,
+): "DONE" | "PENDING" | "REJECTED" | null {
+  if (status === "00") return "DONE";
+  if (status === "05" || status === "06") return "PENDING";
+  return status === "09" ? "REJECTED" : null;
+}
 
 /** Hoan toan phan (02) khi hoan het mot lan; hoan mot phan (03) cac truong hop con lai. */
 export function refundTransactionType(

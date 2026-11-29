@@ -5,7 +5,7 @@ import {
   flushPaymentMonitoring,
   initializePaymentMonitoring,
   paymentSignal,
-} from "../../shared-kernel/payment-monitoring";
+} from "../../monitoring/payment-monitoring";
 import { processPayoutApprovalRetry } from "./payout-approval.worker";
 import {
   cleanupAdminSettlementExports,

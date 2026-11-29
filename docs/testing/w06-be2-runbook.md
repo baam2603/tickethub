@@ -2,7 +2,7 @@
 
 ## Bàn giao UC11
 
-1. Trước migration `0006_w06_settlement.sql`, kiểm tra lệnh chi trả trùng bằng truy vấn chỉ đọc:
+1. Trước migration `0008_w06_settlement.sql`, kiểm tra lệnh chi trả trùng bằng truy vấn chỉ đọc:
 
    ```sql
    SELECT event_id, count(*)
@@ -42,7 +42,7 @@
 - Đăng ký IPN HTTPS `/api/v1/payments/vnpay/ipn` với VNPay. Giới hạn nguồn tại ingress và đặt `VNPAY_IPN_ALLOWED_CIDRS` theo dải IP VNPay xác nhận. Nếu có reverse proxy, giới hạn đường truy cập trực tiếp vào API, chuẩn hóa `X-Forwarded-For` tại biên và khai báo đúng các hop nội bộ trong `TRUSTED_PROXY_CIDRS`.
 - Bật `ENABLE_VNPAY_IPN_PROCESSING=true` sau kiểm tra merchant và ingress. Bật `ENABLE_VNPAY_REFUND_PROCESSING=true` khi đã xác nhận quyền API hoàn tiền, `VNPAY_REFUND_IP` và payment worker. Production từ chối IP hoàn tiền loopback. Xác nhận chữ ký, số tiền, callback lặp và QueryDR ở sandbox trước buổi nghiệm thu merchant production.
 - Cấu hình `SENTRY_DSN` cho API và job/worker. Tạo cảnh báo theo tag `component=payments`, ưu tiên `vnpay.ipn.processing_failed`, `vnpay.reconciliation.discrepancy`, `vnpay.reconciliation.failed`, `vnpay.refund.manual_review`, `vnpay.refund.worker_failed`, `payout.approval.manual_review` và `payout.worker.failed`. Gửi tới kênh đã đăng ký của trực vận hành.
-- Chạy `pnpm --filter @tickethub/api check:payment-monitoring` hoặc `node dist/shared-kernel/check-payment-monitoring.js` trong image. Xác nhận sự kiện `payment.monitoring.smoke_test` xuất hiện trong đúng Sentry project và cảnh báo thử đến kênh trực. Giữ đường thu log JSON như kênh chẩn đoán tại môi trường triển khai.
+- Chạy `pnpm --filter @tickethub/api check:payment-monitoring` hoặc `node dist/monitoring/check-payment-monitoring.js` trong image. Xác nhận sự kiện `payment.monitoring.smoke_test` xuất hiện trong đúng Sentry project và cảnh báo thử đến kênh trực. Giữ đường thu log JSON như kênh chẩn đoán tại môi trường triển khai.
 
 ## Xử lý sự cố thanh toán
 
