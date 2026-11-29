@@ -880,7 +880,7 @@ Migration 0007_w05_operations.sql tạo MV thực tế: mv_event_sales_summary v
 
 Các view báo cáo chỉ tính đơn có `paid_at` và không lưu thông tin định danh người mua (họ tên, email, số điện thoại, mã tài khoản). API làm mới view mỗi 5 phút, ngoài worker.
 
-### Mở rộng report_exports và MV báo cáo (0006)
+### Mở rộng report_exports và MV báo cáo (0007)
 
 | Cột            | Kiểu        | Ràng buộc | Ý nghĩa                                                    |
 | -------------- | ----------- | --------- | ---------------------------------------------------------- |
@@ -890,8 +890,8 @@ Các view báo cáo chỉ tính đơn có `paid_at` và không lưu thông tin �
 | voucher_code   | VARCHAR(50) | NULL      | Bộ lọc mã giảm giá chuẩn hóa chữ hoa                       |
 
 CHECK report_exports_period_check yêu cầu hai ngày cùng null hoặc cùng có giá trị và from_date <= to_date.
-Migration 0006 tạo mv_event_report_daily, tổng hợp độc lập tiền thu/ngày thanh toán, hoàn/ngày hoàn tất và vé/nhóm ngày thanh toán.
-Migration 0006 tạo mv_event_report_facts theo đơn/hạng vé/ngày/loại dòng tiền, kèm thông tin người mua và voucher.
+Migration 0007 tạo mv_event_report_daily, tổng hợp độc lập tiền thu/ngày thanh toán, hoàn/ngày hoàn tất và vé/nhóm ngày thanh toán.
+Migration 0007 tạo mv_event_report_facts theo đơn/hạng vé/ngày/loại dòng tiền, kèm voucher và không kèm thông tin người mua.
 Phân bổ giữ tổng tiền chính xác đến cent; hoàn theo vé không nhân tiền theo số vé của đơn.
 Worker refresh cả bốn MV trong cùng transaction repeatable read/advisory lock; unique index hỗ trợ CONCURRENTLY.
 MV chỉ đọc qua SQL, không ánh xạ thành pgTable. Hoàn tất file ghi outbox REPORT_EXPORT_COMPLETED trong cùng transaction;
