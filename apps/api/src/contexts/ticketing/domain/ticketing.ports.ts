@@ -1,15 +1,15 @@
 import type {
-  CheckedInTicket,
+  CheckInAttempt,
+  CheckInState,
   DynamicQrPayload,
-  GateEventRef,
-  LookupTicketRow,
+  GateEventRecord,
+  GateStaffRecord,
+  GateTicketRecord,
   MyTicketsPage,
   MyTicketsQuery,
   QrSubject,
   QrTicketRecord,
-  ScanTicketDetails,
   SignedQr,
-  TicketStateRow,
 } from "./ticketing.models";
 
 export interface QrTokenService {
@@ -26,35 +26,39 @@ export interface MyTicketsReader {
   list(userId: string, query: MyTicketsQuery): Promise<MyTicketsPage>;
 }
 
-export interface GateRepository {
-  isStaffAssigned(eventId: string, staffUserId: string): Promise<boolean>;
-  findEvent(eventId: string): Promise<GateEventRef | null>;
-  gateBelongsToEvent(gateId: string, eventId: string): Promise<boolean>;
-
-  /** UPDATE nguyen tu ... WHERE status = 'SOLD' RETURNING; null neu khong cap nhat duoc. */
-  checkInIfSold(
-    ticketId: string,
-    staffUserId: string,
-    gateId: string | null,
-    now: Date,
-  ): Promise<CheckedInTicket | null>;
-  findTicketState(ticketId: string): Promise<TicketStateRow | null>;
-  findScanDetails(ticketId: string): Promise<ScanTicketDetails | null>;
-
-  findLookupTicket(
-    ticketCode: string,
+export interface GateTransaction {
+  /** Các hàm `lock...` giữ khóa chia sẻ tới hết giao dịch. */
+  lockStaff(staffId: string): Promise<GateStaffRecord | null>;
+  lockAssignment(
     eventId: string,
-  ): Promise<LookupTicketRow | null>;
-  /**
-   * Soat ve thu cong: UPDATE nguyen tu va ghi audit log MANUAL_TICKET_CHECK_IN
-   * trong cung mot transaction; null neu ve khong con SOLD.
-   */
-  checkInManually(input: {
+    staffId: string,
+  ): Promise<{ gateId: string | null } | null>;
+  lockEvent(eventId: string): Promise<GateEventRecord | null>;
+  gateBelongsToEvent(gateId: string, eventId: string): Promise<boolean>;
+  findTicket(
+    eventId: string,
+    by: { ticketCode: string } | { ticketId: string },
+  ): Promise<GateTicketRecord | null>;
+  /** UPDATE nguyên tử ... WHERE status = 'SOLD'; false nếu không dòng nào đổi. */
+  markCheckedIn(input: {
     ticketId: string;
-    staffUserId: string;
-    staffRole: string;
-    gateId: string | null;
+    eventId: string;
+    staffId: string;
+    gateId: string;
     now: Date;
-    audit: Record<string, unknown>;
-  }): Promise<CheckedInTicket | null>;
+  }): Promise<boolean>;
+  findCheckInState(ticketId: string): Promise<CheckInState | null>;
+  /** Ghi lịch sử soát vé và audit log trong cùng giao dịch. */
+  recordCheckIn(
+    attempt: CheckInAttempt,
+    actorRole: string,
+    now: Date,
+  ): Promise<void>;
+}
+
+export interface GateRepository {
+  transaction<T>(work: (tx: GateTransaction) => Promise<T>): Promise<T>;
+  findStaffName(staffId: string): Promise<string | null>;
+  /** Ghi lần soát bị từ chối, ngoài giao dịch đã hủy. */
+  recordRejection(attempt: CheckInAttempt, errorCode: string): Promise<void>;
 }

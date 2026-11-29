@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpStatus,
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
@@ -20,7 +21,16 @@ export async function mapTicketingErrors<T>(
       case "FORBIDDEN":
         throw new ForbiddenException(err.message);
       case "CONFLICT":
-        throw new ConflictException(err.message);
+        throw new ConflictException(
+          err.details
+            ? {
+                statusCode: HttpStatus.CONFLICT,
+                code: err.code,
+                message: err.message,
+                ...err.details,
+              }
+            : err.message,
+        );
       default:
         throw new BadRequestException(err.message);
     }

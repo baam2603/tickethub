@@ -1,12 +1,20 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { EventStatus, TicketStatus, UserRole } from "@tickethub/shared";
 import {
+  EventStatus,
+  TicketStatus,
+  UserRole,
+  UserStatus,
+} from "@tickethub/shared";
+import {
+  assertAdmissible,
+  assertCheckInWindow,
   assertEventActive,
-  assertLookupEligible,
   assertQrIssuable,
-  explainFailedCheckIn,
-  matchesBuyerLast4,
+  assertQrMatchesTicket,
+  assertStaffActive,
+  assignedGate,
+  matchesBuyerContact,
   requiresStaffAssignment,
   seatLabelFor,
 } from "../src/contexts/ticketing/domain/checkin-rules";
@@ -87,118 +95,173 @@ describe("QR issuance rules", () => {
 });
 
 describe("gate rules", () => {
+  const staff = {
+    fullName: "S",
+    status: UserStatus.ACTIVE,
+    role: UserRole.GATE_STAFF,
+  };
+  const event = {
+    id: "e",
+    title: "E",
+    status: EventStatus.PUBLISHED,
+    gateOpeningTime: new Date("2026-11-11T10:00:00Z"),
+    endTime: new Date("2026-11-11T14:00:00Z"),
+  };
+
   it("requires assignment for everyone except admins", () => {
     assert.equal(requiresStaffAssignment(UserRole.GATE_STAFF), true);
     assert.equal(requiresStaffAssignment(UserRole.ADMIN), false);
   });
 
-  it("blocks scanning when the event is missing or not PUBLISHED (kill switch)", () => {
+  it("rejects missing, locked, re-roled and non gate accounts", () => {
+    assert.equal(
+      codeOf(() => assertStaffActive(staff, UserRole.GATE_STAFF)),
+      "NONE",
+    );
+    for (const [actor, claimed] of [
+      [null, UserRole.GATE_STAFF],
+      [{ ...staff, status: UserStatus.LOCKED }, UserRole.GATE_STAFF],
+      [staff, UserRole.ADMIN],
+      [{ ...staff, role: UserRole.BUYER }, UserRole.BUYER],
+    ] as const)
+      assert.equal(
+        codeOf(() => assertStaffActive(actor, claimed)),
+        "STAFF_INACTIVE",
+      );
+  });
+
+  it("keeps assigned staff at their own gate", () => {
+    assert.equal(assignedGate({ gateId: "a" }, undefined), "a");
+    assert.equal(assignedGate({ gateId: null }, "b"), null);
+    assert.equal(
+      codeOf(() => assignedGate(null, "a")),
+      "STAFF_NOT_ASSIGNED_TO_EVENT",
+    );
+    assert.equal(
+      codeOf(() => assignedGate({ gateId: "a" }, "b")),
+      "STAFF_NOT_ASSIGNED_TO_GATE",
+    );
+  });
+
+  it("blocks scanning when the event is missing, suspended or outside its window", () => {
     assert.equal(
       codeOf(() => assertEventActive(null)),
       "EVENT_NOT_ACTIVE",
     );
     assert.equal(
       codeOf(() =>
-        assertEventActive({
-          id: "e",
-          title: "E",
-          status: EventStatus.SUSPENDED,
-        }),
+        assertEventActive({ ...event, status: EventStatus.SUSPENDED }),
       ),
       "EVENT_NOT_ACTIVE",
     );
     assert.equal(
-      codeOf(() =>
-        assertEventActive({
-          id: "e",
-          title: "E",
-          status: EventStatus.PUBLISHED,
-        }),
-      ),
+      codeOf(() => assertEventActive(event)),
       "NONE",
     );
+    for (const [at, code] of [
+      ["2026-11-11T09:59:59Z", "CHECKIN_OUTSIDE_EVENT_WINDOW"],
+      ["2026-11-11T10:00:00Z", "NONE"],
+      ["2026-11-11T14:00:00Z", "NONE"],
+      ["2026-11-11T14:00:01Z", "CHECKIN_OUTSIDE_EVENT_WINDOW"],
+    ] as const)
+      assert.equal(
+        codeOf(() => assertCheckInWindow(event, new Date(at))),
+        code,
+      );
   });
 
-  it("explains a failed atomic check-in", () => {
+  it("rejects a signed QR whose order or owner differs", () => {
+    const real = { orderId: "o", userId: "u" };
     assert.equal(
-      codeOf(() => explainFailedCheckIn(null)),
-      "TICKET_NOT_FOUND",
+      codeOf(() => assertQrMatchesTicket(real, real)),
+      "NONE",
+    );
+    for (const qr of [
+      { ...real, orderId: "x" },
+      { ...real, userId: "x" },
+    ])
+      assert.equal(
+        codeOf(() => assertQrMatchesTicket(qr, real)),
+        "QR_TICKET_MISMATCH",
+      );
+  });
+
+  it("only admits SOLD tickets and reports the earlier check-in", () => {
+    const state = {
+      status: TicketStatus.SOLD,
+      checkedInAt: null,
+      gateId: null,
+      checkedInBy: null,
+    };
+    assert.equal(
+      codeOf(() => assertAdmissible(state, false)),
+      "NONE",
     );
     assert.equal(
       codeOf(() =>
-        explainFailedCheckIn({
-          id: "t",
+        assertAdmissible({ ...state, status: TicketStatus.CANCELLED }, false),
+      ),
+      "TICKET_NOT_ACTIVE",
+    );
+    assert.equal(
+      codeOf(() =>
+        assertAdmissible({ ...state, status: TicketStatus.CANCELLED }, true),
+      ),
+      "TICKET_NOT_ELIGIBLE",
+    );
+    try {
+      assertAdmissible(
+        {
           status: TicketStatus.CHECKED_IN,
           checkedInAt: new Date("2026-11-11T10:00:00Z"),
+          gateId: "g",
           checkedInBy: "staff-1",
-        }),
-      ),
-      "TICKET_ALREADY_USED",
-    );
-    assert.equal(
-      codeOf(() =>
-        explainFailedCheckIn({
-          id: "t",
-          status: TicketStatus.CANCELLED,
-          checkedInAt: null,
-          checkedInBy: null,
-        }),
-      ),
-      "TICKET_NOT_ELIGIBLE",
-    );
-  });
-
-  it("includes who and when in the already-used message", () => {
-    try {
-      explainFailedCheckIn({
-        id: "t",
-        status: TicketStatus.CHECKED_IN,
-        checkedInAt: new Date("2026-11-11T10:00:00Z"),
-        checkedInBy: "staff-1",
-      });
-    } catch (err) {
-      assert.match(
-        (err as Error).message,
-        /2026-11-11T10:00:00.000Z by staff staff-1/,
+        },
+        false,
       );
+      assert.fail("expected a conflict");
+    } catch (err) {
+      assert.ok(err instanceof TicketingDomainError);
+      assert.deepEqual(err.details, {
+        checkedInAt: "2026-11-11T10:00:00.000Z",
+        gateId: "g",
+        staffId: "staff-1",
+      });
     }
-  });
-
-  it("only SOLD tickets are eligible for manual lookup", () => {
-    assert.equal(
-      codeOf(() => assertLookupEligible({ status: TicketStatus.SOLD })),
-      "NONE",
-    );
-    assert.equal(
-      codeOf(() => assertLookupEligible({ status: TicketStatus.CHECKED_IN })),
-      "TICKET_ALREADY_USED",
-    );
-    assert.equal(
-      codeOf(() => assertLookupEligible({ status: TicketStatus.CANCELLED })),
-      "TICKET_NOT_ELIGIBLE",
-    );
   });
 });
 
 describe("manual lookup verification", () => {
+  const buyer = { phone: "+84 90-123-4567", email: "Nguyen.Van@Example.com" };
+
   it("matches the last 4 digits of the phone, ignoring formatting", () => {
-    const buyer = { phone: "+84 90-123-4567", email: null };
-    assert.equal(matchesBuyerLast4(buyer, "4567"), true);
-    assert.equal(matchesBuyerLast4(buyer, "0000"), false);
-  });
-
-  it("matches the last 4 characters of the email local part or the whole email", () => {
-    const buyer = { phone: null, email: "Nguyen.Van@Example.com" };
-    assert.equal(matchesBuyerLast4(buyer, "  .Van "), true);
-    assert.equal(matchesBuyerLast4(buyer, ".com"), true);
-    assert.equal(matchesBuyerLast4(buyer, "zzzz"), false);
-  });
-
-  it("never matches when the buyer has no contact data", () => {
     assert.equal(
-      matchesBuyerLast4({ phone: null, email: null }, "1234"),
+      matchesBuyerContact(buyer, { phoneOrEmailLast4: "4567" }),
+      true,
+    );
+    assert.equal(
+      matchesBuyerContact(buyer, { phoneOrEmailLast4: "0000" }),
       false,
     );
+  });
+
+  it("matches the full email or the end of the mailbox name, never the domain", () => {
+    assert.equal(
+      matchesBuyerContact(buyer, { email: " nguyen.van@example.com " }),
+      true,
+    );
+    assert.equal(
+      matchesBuyerContact(
+        { phone: null, email: "an1234@x.vn" },
+        { phoneOrEmailLast4: "1234" },
+      ),
+      true,
+    );
+    assert.equal(
+      matchesBuyerContact(buyer, { phoneOrEmailLast4: ".com" }),
+      false,
+    );
+    assert.equal(matchesBuyerContact(buyer, {}), false);
   });
 });
 

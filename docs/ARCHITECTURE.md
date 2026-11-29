@@ -66,7 +66,7 @@ graph TD
 Kho mã nguồn sử dụng pnpm workspaces để quản lý các gói:
 
 - `apps/web`: Ứng dụng giao diện xây dựng bằng Next.js App Router, tổ chức theo từng tính năng tương ứng với bounded context của backend tại `apps/web/src/features/` (xem mục "Kiến trúc frontend theo tính năng"). Gồm trang công khai, trang mua vé, cổng ban tổ chức và cổng quản trị.
-- `apps/api`: Dịch vụ backend xây dựng bằng NestJS trên nền tảng Fastify, tổ chức theo Domain-Driven Design với 12 bounded context đặt tại `apps/api/src/contexts/` (xem mục "Kiến trúc Domain-Driven Design cho backend").
+- `apps/api`: Dịch vụ backend xây dựng bằng NestJS trên nền tảng Fastify, tổ chức theo Domain-Driven Design với 13 bounded context đặt tại `apps/api/src/contexts/` (xem mục "Kiến trúc Domain-Driven Design cho backend").
 - `packages/shared`: Thư viện dùng chung chứa định nghĩa kiểu dữ liệu TypeScript, schema xác thực Zod và hằng số hệ thống.
 
 ## Kiến trúc Domain-Driven Design cho backend
@@ -75,20 +75,21 @@ Backend (`apps/api`) được tổ chức theo Domain-Driven Design chiến thu�
 
 ### Bản đồ bounded context
 
-| Context        | Trách nhiệm nghiệp vụ                                                                                                                              | Nhóm API chính                                       |
-| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
-| `identity`     | Đăng ký, xác thực email, đăng nhập, khóa tài khoản sau 5 lần sai, làm mới phiên; cung cấp guard JWT và RBAC cho các context khác                   | `/api/v1/auth/*`                                     |
-| `event`        | Vòng đời sự kiện của Ban tổ chức (DRAFT, khóa lạc quan theo `version`), sinh sơ đồ ghế, mô hình đọc sơ đồ ghế và tồn kho, luồng SSE trạng thái ghế | `/api/v1/organizer/events`, `/api/v1/events`         |
-| `venue`        | Danh mục địa điểm chuẩn và mẫu sơ đồ SVG                                                                                                           | `/api/v1/venues`, `/api/v1/admin/venues`             |
-| `search`       | Tìm kiếm sự kiện đã công bố (full-text không dấu xếp theo độ liên quan, lọc, phân trang cursor)                                                    | `/api/v1/search/events`                              |
-| `upload`       | Cấp URL tải ảnh sự kiện lên S3 và xác nhận ảnh (kích thước, quyền sở hữu khóa, chữ ký tệp)                                                         | `/api/v1/uploads/*`                                  |
-| `booking`      | Giữ chỗ trực tiếp, tự động phân bổ ghế liền kề, khu đứng theo bộ đếm, hủy giữ chỗ, thu hồi đơn hết hạn, đơn hàng của người mua                     | `/api/v1/booking/*`, `/api/v1/buyer/orders`          |
-| `payment`      | Tạo URL thanh toán VNPay, xử lý webhook IPN, cấp vé sau khi thanh toán                                                                             | `/api/v1/payments/*`                                 |
-| `refund`       | Chính sách hoàn tiền, xem trước và thực thi hoàn tiền theo từng vé, phân bổ voucher theo tỷ lệ                                                     | `/api/v1/refund/*`                                   |
-| `ticketing`    | Vé của tôi, mã QR động Ed25519, soát vé bằng QR, tra cứu thủ công dự phòng                                                                         | `/api/v1/tickets/*`, `/api/v1/gate/*`                |
-| `moderation`   | Kiểm duyệt 2 lớp (KYC Ban tổ chức, phê duyệt sự kiện), Kill Switch, khôi phục sự kiện, truy vấn nhật ký kiểm toán                                  | `/api/v1/admin/organizers`, `/api/v1/admin/events`   |
-| `payout`       | Quyết toán cho Ban tổ chức, phê duyệt và tạm giữ lệnh chi trả, đối soát giao dịch VNPay                                                            | `/api/v1/admin/payouts`, `/api/v1/organizer/payouts` |
-| `notification` | Tiến trình nền: chuyển outbox sang hàng đợi email, worker gửi email, phục hồi outbox bị kẹt                                                        | Không có HTTP; chạy bằng các script `start:*`        |
+| Context        | Trách nhiệm nghiệp vụ                                                                                                                              | Nhóm API chính                                                         |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `identity`     | Đăng ký, xác thực email, đăng nhập, khóa tài khoản sau 5 lần sai, làm mới phiên; cung cấp guard JWT và RBAC cho các context khác                   | `/api/v1/auth/*`                                                       |
+| `event`        | Vòng đời sự kiện của Ban tổ chức (DRAFT, khóa lạc quan theo `version`), sinh sơ đồ ghế, mô hình đọc sơ đồ ghế và tồn kho, luồng SSE trạng thái ghế | `/api/v1/organizer/events`, `/api/v1/events`                           |
+| `venue`        | Danh mục địa điểm chuẩn và mẫu sơ đồ SVG                                                                                                           | `/api/v1/venues`, `/api/v1/admin/venues`                               |
+| `search`       | Tìm kiếm sự kiện đã công bố (full-text không dấu xếp theo độ liên quan, lọc, phân trang cursor)                                                    | `/api/v1/search/events`                                                |
+| `upload`       | Cấp URL tải ảnh sự kiện lên S3 và xác nhận ảnh (kích thước, quyền sở hữu khóa, chữ ký tệp)                                                         | `/api/v1/uploads/*`                                                    |
+| `booking`      | Giữ chỗ trực tiếp, tự động phân bổ ghế liền kề, khu đứng theo bộ đếm, hủy giữ chỗ, thu hồi đơn hết hạn, đơn hàng của người mua                     | `/api/v1/booking/*`, `/api/v1/buyer/orders`                            |
+| `payment`      | Tạo URL thanh toán VNPay, xử lý webhook IPN, cấp vé sau khi thanh toán                                                                             | `/api/v1/payments/*`                                                   |
+| `refund`       | Chính sách hoàn tiền, xem trước và thực thi hoàn tiền theo từng vé, phân bổ voucher theo tỷ lệ                                                     | `/api/v1/refund/*`                                                     |
+| `ticketing`    | Vé của tôi, mã QR động Ed25519, soát vé bằng QR, tra cứu thủ công dự phòng                                                                         | `/api/v1/tickets/*`, `/api/v1/gate/*`                                  |
+| `moderation`   | Kiểm duyệt 2 lớp (KYC Ban tổ chức, phê duyệt sự kiện), Kill Switch, khôi phục sự kiện, truy vấn nhật ký kiểm toán                                  | `/api/v1/admin/organizers`, `/api/v1/admin/events`                     |
+| `payout`       | Quyết toán cho Ban tổ chức, phê duyệt và tạm giữ lệnh chi trả, đối soát giao dịch VNPay                                                            | `/api/v1/admin/payouts`, `/api/v1/organizer/payouts`                   |
+| `operations`   | Tài khoản, cổng và phân công nhân viên soát vé; báo cáo doanh thu từ materialized view (không có thông tin người mua), xuất CSV/Excel              | `/api/v1/organizer/staff`, `/api/v1/organizer/events/:eventId/reports` |
+| `notification` | Tiến trình nền: chuyển outbox sang hàng đợi email, worker gửi email, phục hồi outbox bị kẹt                                                        | Không có HTTP; chạy bằng các script `start:*`                          |
 
 Mã dùng chung giữa các context đặt tại `apps/api/src/shared-kernel/` và chỉ chứa hàm thuần không phụ thuộc framework (hiện là cách tính giá thực trả sau voucher và nhãn vị trí ghế của vé). Schema Drizzle nằm ở `apps/api/src/database/schema/` và được dùng chung (xem mục "Cơ sở dữ liệu dùng chung").
 
@@ -171,16 +172,17 @@ Toàn bộ context dùng chung một PostgreSQL và một bộ schema Drizzle t�
 
 Context `notification` chạy ba tiến trình độc lập (`pnpm --filter @tickethub/api start:outbox-dispatcher`, `start:email-worker`, `start:outbox-recovery`). Tình trạng tiêu thụ các sự kiện outbox hiện tại:
 
-| Sự kiện outbox                                                                 | Bên ghi             | Bên tiêu thụ                                    |
-| :----------------------------------------------------------------------------- | :------------------ | :---------------------------------------------- |
-| `USER_REGISTERED`                                                              | `identity`          | Email worker (email xác thực)                   |
-| `ORGANIZER_APPROVED`, `ORGANIZER_REJECTED`, `EVENT_APPROVED`, `EVENT_REJECTED` | `moderation`        | Email worker (email thông báo)                  |
-| `EVENT_CREATED`, `EVENT_SUBMITTED_FOR_APPROVAL`                                | `event`             | Chưa có tiến trình tiêu thụ                     |
-| `ORDER_HOLD_CREATED`, `ORDER_HOLD_RELEASED`                                    | `booking`           | Chưa có tiến trình tiêu thụ                     |
-| `ORDER_PAID`                                                                   | `payment`           | Chưa có tiến trình tiêu thụ                     |
-| `REFUND_REQUESTED`                                                             | `refund`, `payment` | Tiến trình hoàn tiền (`start:refund-processor`) |
-| `PAYMENT_EXPIRED_REFUND_NOTICE`                                                | `payment`           | Email worker (email giải thích hoàn tiền)       |
-| `EVENT_SUSPENDED`, `EVENT_RESUMED`                                             | `moderation`        | Chưa có tiến trình tiêu thụ                     |
+| Sự kiện outbox                                                                 | Bên ghi             | Bên tiêu thụ                                                       |
+| :----------------------------------------------------------------------------- | :------------------ | :----------------------------------------------------------------- |
+| `USER_REGISTERED`                                                              | `identity`          | Email worker (email xác thực)                                      |
+| `ORGANIZER_APPROVED`, `ORGANIZER_REJECTED`, `EVENT_APPROVED`, `EVENT_REJECTED` | `moderation`        | Email worker (email thông báo)                                     |
+| `EVENT_CREATED`, `EVENT_SUBMITTED_FOR_APPROVAL`                                | `event`             | Chưa có tiến trình tiêu thụ                                        |
+| `ORDER_HOLD_CREATED`, `ORDER_HOLD_RELEASED`                                    | `booking`           | Chưa có tiến trình tiêu thụ                                        |
+| `ORDER_PAID`                                                                   | `payment`           | Chưa có tiến trình tiêu thụ                                        |
+| `REFUND_REQUESTED`                                                             | `refund`, `payment` | Tiến trình hoàn tiền (`start:refund-processor`)                    |
+| `PAYMENT_EXPIRED_REFUND_NOTICE`                                                | `payment`           | Email worker (email giải thích hoàn tiền)                          |
+| `REPORT_EXPORT_COMPLETED`                                                      | `operations`        | Tiến trình báo cáo (`start:report-worker`), gửi email khi được bật |
+| `EVENT_SUSPENDED`, `EVENT_RESUMED`                                             | `moderation`        | Chưa có tiến trình tiêu thụ                                        |
 
 #### Tiến trình hoàn tiền VNPay
 

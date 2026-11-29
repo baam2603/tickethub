@@ -50,6 +50,13 @@
       "when": 1795737121450,
       "tag": "0006_event_seatmap_mapping",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795915353724,
+      "tag": "0007_w05_operations",
+      "breakpoints": true
     }
   ]
 }
