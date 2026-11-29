@@ -94,7 +94,11 @@ export class DrizzleRefundProcessingStore implements RefundProcessingStore {
       return null;
 
     const pendingRefunds = await db
-      .select({ id: refunds.id, amount: refunds.amount })
+      .select({
+        id: refunds.id,
+        amount: refunds.amount,
+        updatedAt: refunds.updatedAt,
+      })
       .from(refunds)
       .where(
         and(
@@ -110,35 +114,18 @@ export class DrizzleRefundProcessingStore implements RefundProcessingStore {
     return { order, transaction: tx, pendingRefunds };
   }
 
-  async markRefundsProcessing(
-    refundIds: string[],
-    now: Date,
-  ): Promise<boolean> {
+  async markRefundsProcessing(refundIds: string[], now: Date) {
     return db.transaction(async (tx) => {
       const [first] = await tx
         .select({ orderId: refunds.orderId })
         .from(refunds)
         .where(eq(refunds.id, refundIds[0]!));
-      if (!first) return false;
+      if (!first) return "INVALID";
       await tx
         .select({ id: orders.id })
         .from(orders)
         .where(eq(orders.id, first.orderId))
         .for("update");
-      const [safety] = await tx.execute<{ safe: boolean }>(sql`
-        SELECT
-          NOT EXISTS (
-            SELECT 1 FROM refunds WHERE order_id = ${first.orderId} AND status = 'PROCESSING'
-          ) AND
-          (SELECT coalesce(sum(amount), 0) FROM refunds WHERE order_id = ${first.orderId} AND
-             (status = 'COMPLETED' OR id IN (${sql.join(
-               refundIds.map((id) => sql`${id}`),
-               sql`, `,
-             )})))
-          <= (SELECT max(amount) FROM transactions WHERE order_id = ${first.orderId} AND provider = 'VNPAY' AND status = 'SUCCESS')
-          AS safe
-      `);
-      if (!safety?.safe) return false;
       const ready = await tx
         .select({ id: refunds.id })
         .from(refunds)
@@ -150,13 +137,49 @@ export class DrizzleRefundProcessingStore implements RefundProcessingStore {
           ),
         )
         .for("update");
-      if (ready.length !== refundIds.length) return false;
+      if (ready.length !== refundIds.length) return "INVALID";
+      const [unresolved] = await tx
+        .select({ id: refunds.id })
+        .from(refunds)
+        .where(
+          and(
+            eq(refunds.orderId, first.orderId),
+            eq(refunds.status, RefundStatus.PROCESSING),
+          ),
+        )
+        .limit(1);
+      if (unresolved) return "BLOCKED";
+      const [safety] = await tx.execute<{ safe: boolean }>(sql`
+        SELECT
+          (SELECT coalesce(sum(amount), 0) FROM refunds WHERE order_id = ${first.orderId} AND
+             (status = 'COMPLETED' OR id IN (${sql.join(
+               refundIds.map((id) => sql`${id}`),
+               sql`, `,
+             )})))
+          <= (SELECT max(amount) FROM transactions WHERE order_id = ${first.orderId} AND provider = 'VNPAY' AND status = 'SUCCESS')
+          AS safe
+      `);
+      if (!safety?.safe) return "INVALID";
       await tx
         .update(refunds)
         .set({ status: RefundStatus.PROCESSING, updatedAt: now })
         .where(inArray(refunds.id, refundIds));
-      return true;
+      return "MARKED";
     });
+  }
+
+  async defer(eventId: string, nextRetryAt: Date) {
+    await db
+      .update(outbox)
+      .set({
+        status: OutboxStatus.PENDING,
+        nextRetryAt,
+        errorMessage: "REFUND_WAITING_FOR_PREVIOUS",
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(outbox.id, eventId), eq(outbox.status, OutboxStatus.PROCESSING)),
+      );
   }
 
   async scheduleVerification(

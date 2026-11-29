@@ -16,7 +16,8 @@ export interface RefundOrderContext {
     rawCallback: unknown;
   };
   /** Cac ban ghi hoan tien o trang thai PENDING thuoc su kien. */
-  pendingRefunds: Array<{ id: string; amount: string }>;
+  /** Khi xác minh, `updatedAt` là lúc khoản hoàn được gửi sang VNPay. */
+  pendingRefunds: Array<{ id: string; amount: string; updatedAt: Date }>;
 }
 
 /**
@@ -31,8 +32,16 @@ export interface RefundProcessingStore {
     payload: RefundRequestedPayload,
     verifying?: boolean,
   ): Promise<RefundOrderContext | null>;
-  /** PENDING -> PROCESSING cho cac ban ghi hoan tien; false neu so dong khong khop. */
-  markRefundsProcessing(refundIds: string[], now: Date): Promise<boolean>;
+  /**
+   * PENDING -> PROCESSING cho các bản ghi hoàn tiền. BLOCKED khi đơn còn khoản
+   * khác chưa có kết quả; INVALID khi số dòng hoặc tổng tiền không hợp lệ.
+   */
+  markRefundsProcessing(
+    refundIds: string[],
+    now: Date,
+  ): Promise<"MARKED" | "BLOCKED" | "INVALID">;
+  /** Trả sự kiện về hàng đợi để thử lại sau, không tính là một lần thử. */
+  defer(eventId: string, nextRetryAt: Date): Promise<void>;
   /** Hoan tat trong mot transaction: refunds COMPLETED, outbox COMPLETED, don -> REFUNDED neu can. */
   complete(input: {
     eventId: string;
@@ -64,7 +73,7 @@ export interface RefundProcessingStore {
   }): Promise<void>;
   /** Het so lan thu hoac du lieu khong hop le: outbox FAILED (refunds giu nguyen de doi soat). */
   failEvent(eventId: string, message: string, now: Date): Promise<void>;
-  scheduleVerification?(
+  scheduleVerification(
     eventId: string,
     attempts: number,
     nextRetryAt: Date,

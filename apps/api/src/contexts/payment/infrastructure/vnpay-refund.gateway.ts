@@ -5,6 +5,7 @@ import type {
   RefundGatewayResult,
 } from "../domain/refund-gateway";
 import { formatVnpayDate } from "../domain/vnpay-date";
+import { refundProgress } from "../domain/refund-processing";
 
 const VNPAY_VERSION = "2.1.0";
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -192,20 +193,28 @@ export class VnpayRefundGateway implements RefundGateway {
     const code = String(payload.vnp_ResponseCode ?? "").padStart(2, "0");
     if (code === "00") {
       const ref = String(payload.vnp_TransactionNo ?? "");
-      if (
-        String(payload.vnp_TransactionStatus).padStart(2, "0") !== "00" ||
-        String(payload.vnp_TransactionType).padStart(2, "0") !==
-          request.transactionType ||
-        String(payload.vnp_Amount) !== amount ||
-        !/^\d{1,15}$/.test(ref) ||
-        (request.transactionType === "03" &&
-          payload.vnp_OrderInfo !== request.orderInfo)
-      )
+      const progress = refundProgress(
+        String(payload.vnp_TransactionStatus).padStart(2, "0"),
+      );
+      const matches =
+        String(payload.vnp_TransactionType).padStart(2, "0") ===
+          request.transactionType &&
+        String(payload.vnp_Amount) === amount &&
+        (request.transactionType !== "03" ||
+          payload.vnp_OrderInfo === request.orderInfo);
+      if (matches && progress === "PENDING") return { kind: "PENDING" };
+      if (matches && progress === "REJECTED")
         return {
-          kind: "UNKNOWN",
-          reason: "Refund confirmation is incomplete or inconsistent",
+          kind: "REJECTED",
+          code: "09",
+          message: String(payload.vnp_Message ?? ""),
         };
-      return { kind: "SUCCESS", providerRefundRef: ref };
+      if (matches && progress === "DONE" && /^\d{1,15}$/.test(ref))
+        return { kind: "SUCCESS", providerRefundRef: ref };
+      return {
+        kind: "UNKNOWN",
+        reason: "Refund confirmation is incomplete or inconsistent",
+      };
     }
     if (DEFINITIVE_REJECTION_CODES.has(code)) {
       return {

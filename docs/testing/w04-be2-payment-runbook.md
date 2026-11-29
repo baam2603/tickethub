@@ -1,11 +1,15 @@
 # Runbook W04-BE2 trên unstable
 
-## Nâng cấp cơ sở dữ liệu
+## Hành vi cần biết
 
-Migration `0005_goofy_ken_ellis.sql` mở rộng `orders.status`. Trên DB cũ, chạy migration bằng vai trò
-có quyền quản lý các materialized views báo cáo. Migration giữ định nghĩa, index, owner và quyền truy
-cập của bốn view báo cáo đã biết. Nếu có view phụ thuộc ngoài danh sách, PostgreSQL hủy toàn bộ
-thay đổi để người vận hành kiểm tra phụ thuộc trước khi chạy lại.
+Một đơn chỉ có một lệnh hoàn tiền chưa có kết quả tại một thời điểm. Yêu cầu hoàn tiếp theo ở lại
+hàng đợi (`REFUND_WAITING_FOR_PREVIOUS`) và được thử lại sau 5 phút. Khi lệnh trước phải xử lý tay,
+các lệnh sau chờ tới khi người vận hành cập nhật kết quả của nó.
+
+VNPay trả `vnp_TransactionStatus` `05` hoặc `06` nghĩa là còn đang hoàn: worker hỏi lại bằng QueryDR
+mỗi giờ, quá 7 ngày thì chuyển xử lý tay (`REFUND_PENDING_MANUAL_REVIEW`). Mã `09` là bị từ chối.
+Tài liệu VNPay không nói lệnh hoàn được nhận trả mã nào, cũng không bảo đảm QueryDR trả lại
+`vnp_OrderInfo` của lệnh hoàn một phần: phải kiểm tra hai điểm này trên Sandbox thật trước khi bật.
 
 IPN thành công đến muộn cho đơn đã `CANCELLED` hoặc sự kiện không còn `PUBLISHED` dẫn đến hoàn
 100%, kể cả còn vé. Đơn hết hạn giữ chỗ ở sự kiện còn mở có thể được khôi phục nếu kho còn đủ.
