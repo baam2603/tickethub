@@ -19,6 +19,7 @@ export interface RefundGatewayRequest {
 /**
  * Ket qua goi API hoan tien:
  * - SUCCESS: VNPay xac nhan hoan tien (chu ky hop le, ma 00).
+ * - PENDING: VNPay hoặc ngân hàng còn đang xử lý (trạng thái 05, 06); hỏi lại sau.
  * - REJECTED: VNPay tu choi ro rang, khong hoan tien.
  * - UNREACHABLE: yeu cau chua toi VNPay (loi ket noi), an toan de thu lai.
  * - UNKNOWN: khong chac VNPay da hoan tien hay chua (timeout, phan hoi la, sai chu ky);
@@ -26,6 +27,7 @@ export interface RefundGatewayRequest {
  */
 export type RefundGatewayResult =
   | { kind: "SUCCESS"; providerRefundRef: string }
+  | { kind: "PENDING" }
   | { kind: "REJECTED"; code: string; message: string }
   | { kind: "UNREACHABLE"; reason: string }
   | { kind: "UNKNOWN"; reason: string };
