@@ -28,6 +28,7 @@ const STANDARD_FILES = [
     (name) => `features/identity/ui/${name}.tsx`,
   ),
   "features/booking/ui/booking-header.tsx",
+  "features/event/ui/event-detail-page.tsx",
   ...["public-header", "header-search"].map(
     (name) => `features/event/ui/${name}.tsx`,
   ),

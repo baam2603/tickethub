@@ -143,6 +143,13 @@ test("Lọc trạng thái bằng bàn phím; lọc không ra thì xem lại tấ
 
 test("Xem thêm nối trang, không trùng đơn, hết thì ẩn", async ({ page }) => {
   await signIn(page);
+  // Khung hình đến trước khi React vẽ lại: tiêu điểm vẫn phải tới đúng chỗ.
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (run) => {
+      queueMicrotask(() => run(performance.now()));
+      return 0;
+    };
+  });
   await fakeList(page, (url) =>
     url.searchParams.get("page") === "1"
       ? { data: [row(1), row(2)], totalPages: 2 }

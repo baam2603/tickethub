@@ -26,3 +26,13 @@ export function availabilityLabel(remaining: number): AvailabilityLabel {
   if (remaining <= 0) return "Hết vé";
   return remaining < 10 ? "Sắp hết" : "Còn vé";
 }
+
+export type SaleState = "open" | "sold_out" | "unannounced";
+
+/** Có dẫn người mua sang trang đặt vé được không. */
+export function saleState(
+  types: Pick<PublicTicketType, "capacity" | "heldCount" | "soldCount">[],
+): SaleState {
+  if (types.length === 0) return "unannounced";
+  return types.some((type) => remainingTickets(type) > 0) ? "open" : "sold_out";
+}

@@ -5,9 +5,14 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { HeaderActions } from "@/features/identity";
 import { SiteHeader } from "@/shared/ui/site-header";
+import { cn } from "@/shared/lib/utils";
 import { fetchPublicEvent } from "../api/public-events";
 import { categoryCode, type CategoryCode } from "../domain/event-discovery";
 import { HeaderSearch } from "./header-search";
+
+// Lớp nền trang mờ dần phía sau viên thuốc, để nội dung cuộn qua không lộ mép.
+const SCRIM =
+  "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-5 before:-z-10 before:bg-linear-to-b before:from-checkout-page before:from-60% before:to-transparent";
 
 const NAV_CATEGORIES: { code: CategoryCode; label: string }[] = [
   { code: "CONCERT", label: "Hòa nhạc" },
@@ -57,7 +62,11 @@ function PublicHeaderInner() {
   return (
     <SiteHeader
       // Nổi trên hero; hai bên viên thuốc vẫn bấm xuyên xuống trang.
-      className="pointer-events-none sticky top-0 z-30 -mb-[68px] *:pointer-events-auto"
+      className={cn(
+        "pointer-events-none sticky top-0 z-30 -mb-[68px] *:pointer-events-auto",
+        // Chỉ trang chi tiết có nền xám; trang khác giữ nguyên tới khi làm mới.
+        eventId && SCRIM,
+      )}
       center={
         <nav aria-label="Danh mục chính" className="ml-2 hidden gap-5 md:flex">
           {NAV_CATEGORIES.map((c) => (

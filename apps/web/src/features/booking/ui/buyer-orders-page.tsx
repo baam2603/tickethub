@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
@@ -131,18 +131,21 @@ export default function OrdersPage() {
     ).values(),
   ];
 
-  const loadMore = async () => {
+  // Vị trí đơn mới đầu tiên của lần "Xem thêm" đang chờ.
+  const pendingFocus = useRef<number | null>(null);
+  // Chạy sau khi React đã vẽ lại, lúc nút đã thật sự biến mất hay chưa.
+  useEffect(() => {
+    const index = pendingFocus.current;
+    if (index === null || query.isFetchingNextPage) return;
+    pendingFocus.current = null;
+    // Chỉ chuyển khi hết trang và người dùng chưa đi nơi khác.
+    if (query.hasNextPage || document.activeElement !== document.body) return;
+    list.current?.querySelectorAll("a")[index]?.focus();
+  });
+  const loadMore = () => {
     if (query.isFetchingNextPage) return;
-    const before = orders?.length ?? 0;
-    const result = await query.fetchNextPage();
-    // Hết trang thì nút biến mất: đưa tiêu điểm sang đơn mới đầu tiên.
-    if (!result.hasNextPage && !result.isError) {
-      requestAnimationFrame(() => {
-        // Người dùng đã chuyển đi nơi khác thì không kéo họ về.
-        if (document.activeElement !== document.body) return;
-        list.current?.querySelectorAll("a")[before]?.focus();
-      });
-    }
+    pendingFocus.current = orders?.length ?? 0;
+    void query.fetchNextPage();
   };
 
   return (

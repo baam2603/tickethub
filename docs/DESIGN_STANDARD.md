@@ -16,7 +16,7 @@ Giao diện `apps/web` cần đơn giản, chuyên nghiệp và lấy người d
 6. **Hình khối thống nhất.** Thẻ bo 24px, nút dạng viên thuốc, hạn chế viền và bóng.
 7. **Dễ dùng cho mọi người.** Vùng chạm tối thiểu 44px, tương phản đạt AA, chuyển động tối đa 250ms và tắt được khi người dùng giảm chuyển động.
 8. **Nói bằng lời người dùng.** Không dùng thuật ngữ kỹ thuật.
-9. **Bố cục theo mục đích.** Trang để xem dùng một cột; trang để giao dịch dùng hai cột.
+9. **Bố cục theo mục đích.** Trang để xem dùng một cột; trang để giao dịch dùng hai cột. Trang chi tiết sự kiện có thêm cột mua vé trên màn rộng, thanh nền đen bám đáy trên màn hẹp.
 10. **Bấm được thì nhìn ra được.** Dùng nền, viền, gạch chân hoặc mũi tên; phần mở rộng có mũi tên.
 11. **Chỉ nút hành động mới có nền.** Liên kết điều hướng là chữ trơn. Nút phụ dùng nền xám `fill` với chữ đen; màu nhấn dành cho một hành động chính. Nút phụ và ô chọn nằm thẳng trên nền xám dùng nền trắng, viền `control-border` và bóng.
 

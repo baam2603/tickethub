@@ -84,7 +84,6 @@ describe("Design tokens: mau nhan cham", () => {
 
   test("cho mang nghia thanh cong dung token success", () => {
     for (const file of [
-      "event/ui/event-detail-page.tsx",
       "booking/ui/checkout-drawer.tsx",
       "booking/ui/subtotal-modal.tsx",
       "identity/ui/forgot-password-page.tsx",
