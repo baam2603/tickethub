@@ -452,15 +452,15 @@ if (!isSafeTestDb) {
       assert.equal(tt.heldCount, fixture.heldBefore);
       assert.equal(tt.soldCount, fixture.soldBefore + 1);
     } else {
-      // Huy giu cho thang truoc: thanh toan den sau duoc khoi phuc thay vi mat tien
-      assert.equal(order.status, OrderStatus.PAID);
+      // Người mua hủy trước: thanh toán đến sau được hoàn toàn bộ, không cấp vé.
+      assert.equal(order.status, OrderStatus.PAYMENT_EXPIRED_REFUND_PENDING);
       assert.equal(transaction.status, TransactionStatus.SUCCESS);
       assert.equal(releaseResult.status, "fulfilled");
       assert.equal(paymentResult.status, "fulfilled");
-      assert.equal(paymentResult.value, "LATE_RESTORED");
+      assert.equal(paymentResult.value, "LATE_REFUND_PENDING");
 
       assert.equal(tt.heldCount, fixture.heldBefore);
-      assert.equal(tt.soldCount, fixture.soldBefore + 1);
+      assert.equal(tt.soldCount, fixture.soldBefore);
     }
   });
 

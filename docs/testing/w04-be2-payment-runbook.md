@@ -22,7 +22,7 @@ IPN thành công đến muộn cho đơn đã `CANCELLED` hoặc sự kiện kh�
 - Dùng `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` cho `VNPAY_URL` và endpoint merchant Sandbox cho `VNPAY_API_URL`. Bật hỗ trợ proxy theo cấu hình Node của môi trường nếu cần.
 - Đặt `VNPAY_RETURN_URL` thành trang kết quả do FE triển khai. PR backend cung cấp API đọc trạng thái và gọi QueryDR. Trang kết quả và thao tác hiển thị thuộc phần tích hợp FE. Đăng ký IPN HTTPS có thể truy cập từ VNPay tại `/api/v1/payments/vnpay/ipn` và bật `ENABLE_VNPAY_IPN_PROCESSING=true`.
 - Đặt `VNPAY_REFUND_IP` theo IP đã đăng ký cho merchant. Bật `ENABLE_VNPAY_REFUND_PROCESSING=true` và chạy định kỳ `pnpm --filter @tickethub/api start:refund-processor`.
-- Dùng cấu hình Resend riêng. Bật `ENABLE_PAYMENT_EMAIL=true`, đặt `RESEND_API_KEY` và `EMAIL_FROM`, rồi chạy định kỳ `pnpm --filter @tickethub/api start:payment-email`. Khóa idempotency của email được lấy từ ID outbox.
+- Dùng cấu hình Resend riêng. Bật `ENABLE_PAYMENT_EMAIL=true`, đặt `RESEND_API_KEY` và `EMAIL_FROM`, rồi chạy định kỳ `pnpm --filter @tickethub/api start:payment-email`. Khóa idempotency của email được lấy từ ID outbox. Sự kiện email cũ hơn 3 ngày chưa gửi bị đánh dấu `PAYMENT_EMAIL_TOO_OLD` và không gửi; thư xác nhận thanh toán chỉ kèm mã vé còn hiệu lực.
 
 ## Kiểm tra
 

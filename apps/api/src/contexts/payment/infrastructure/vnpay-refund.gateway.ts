@@ -96,6 +96,12 @@ export function refundResponseSignData(r: Record<string, unknown>): string {
     .join("|");
 }
 
+/** Mã hai chữ số của VNPay; trường vắng mặt giữ rỗng, không thành "00". */
+function twoDigits(value: unknown): string {
+  const text = String(value ?? "");
+  return text && text.padStart(2, "0");
+}
+
 export class VnpayRefundGateway implements RefundGateway {
   constructor(
     private readonly config: VnpayRefundConfig,
@@ -190,15 +196,12 @@ export class VnpayRefundGateway implements RefundGateway {
       };
     }
 
-    const code = String(payload.vnp_ResponseCode ?? "").padStart(2, "0");
+    const code = twoDigits(payload.vnp_ResponseCode);
     if (code === "00") {
       const ref = String(payload.vnp_TransactionNo ?? "");
-      const progress = refundProgress(
-        String(payload.vnp_TransactionStatus).padStart(2, "0"),
-      );
+      const progress = refundProgress(twoDigits(payload.vnp_TransactionStatus));
       const matches =
-        String(payload.vnp_TransactionType).padStart(2, "0") ===
-          request.transactionType &&
+        twoDigits(payload.vnp_TransactionType) === request.transactionType &&
         String(payload.vnp_Amount) === amount &&
         (request.transactionType !== "03" ||
           payload.vnp_OrderInfo === request.orderInfo);

@@ -12,6 +12,9 @@ import {
   users,
 } from "../../../database/schema";
 
+// Quá hạn này thì thư xác nhận không còn ý nghĩa, nhất là khi mới bật tính năng.
+const MAX_EMAIL_AGE_DAYS = 3;
+
 export async function processPaymentEmails() {
   if (
     process.env.ENABLE_PAYMENT_EMAIL !== "true" ||
@@ -27,6 +30,12 @@ export async function processPaymentEmails() {
     .where(sql`${outbox.eventType} in ('ORDER_PAID', 'REFUND_COMPLETED')
       AND ${outbox.status} = 'PROCESSING' AND ${outbox.retryCount} >= 8
       AND ${outbox.updatedAt} < clock_timestamp() - interval '5 minutes'`);
+  await db
+    .update(outbox)
+    .set({ status: "FAILED", errorMessage: "PAYMENT_EMAIL_TOO_OLD" })
+    .where(sql`${outbox.eventType} in ('ORDER_PAID', 'REFUND_COMPLETED')
+      AND ${outbox.status} = 'PENDING'
+      AND ${outbox.createdAt} < clock_timestamp() - ${MAX_EMAIL_AGE_DAYS} * interval '1 day'`);
   for (let i = 0; i < 10; i++) {
     const event = await db.transaction(async (tx) => {
       const [row] = await tx
@@ -81,7 +90,13 @@ export async function processPaymentEmails() {
         const issued = await db
           .select({ code: tickets.ticketCode })
           .from(tickets)
-          .where(eq(tickets.orderId, orderId));
+          // Không gửi mã của vé đã hủy.
+          .where(
+            and(
+              eq(tickets.orderId, orderId),
+              inArray(tickets.status, ["SOLD", "CHECKED_IN"]),
+            ),
+          );
         detail = issued.map(({ code }) => "Mã vé " + code).join("\n");
       } else {
         const { refundIds } = z

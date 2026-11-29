@@ -110,6 +110,8 @@ test("W04 upstream: kiểm giá và idempotency, tra cứu chủ đơn, chỉ ch
     const address = vendor.address();
     assert.ok(address && typeof address !== "string");
     Object.assign(env, {
+      // VNPay giả chạy http cục bộ, chỉ được chấp nhận ở môi trường test.
+      NODE_ENV: "test",
       VNPAY_REFUND_IP: undefined,
       VNPAY_TMN_CODE: merchant,
       VNPAY_HASH_SECRET: secret,
@@ -210,7 +212,7 @@ test("W04 upstream: kiểm giá và idempotency, tra cứu chủ đơn, chỉ ch
     env.NODE_ENV = "production";
     env.VNPAY_REFUND_IP = "::ffff:127.0.0.1";
     assert.equal((await call(path + "/query", "POST")).status, 503);
-    env.NODE_ENV = settings.NODE_ENV;
+    env.NODE_ENV = "test";
     assert.deepEqual(queryIps, []);
     env.VNPAY_REFUND_IP = merchantIp;
     assert.equal((await call(path + "/query", "POST")).status, 503);

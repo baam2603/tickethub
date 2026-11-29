@@ -203,7 +203,7 @@ Thời điểm giao dịch gốc (`vnp_TransactionDate`) lấy từ `vnp_CreateD
 
 #### IPN thành công đến muộn
 
-Khi IPN thành công (`vnp_ResponseCode == '00'`) đến sau khi đơn đã `EXPIRED` hoặc `CANCELLED` (hoặc `PENDING` quá hạn), `ProcessVnpayIpnUseCase` xử lý trong một transaction: nếu sự kiện còn `PUBLISHED` và ghế hoặc tồn kho vé đứng còn dùng được thì khôi phục và cấp vé; ngược lại đơn chuyển sang `PAYMENT_EXPIRED_REFUND_PENDING`, tạo bản ghi hoàn tiền 100% và ghi các sự kiện outbox `REFUND_REQUESTED` và `PAYMENT_EXPIRED_REFUND_NOTICE`. IPN thất bại đến muộn vẫn ghi nhận để đối soát thủ công (`MANUAL_REVIEW`).
+Khi IPN thành công (`vnp_ResponseCode == '00'`) đến sau khi đơn đã `EXPIRED` hoặc `CANCELLED` (hoặc `PENDING` quá hạn), `ProcessVnpayIpnUseCase` xử lý trong một transaction: nếu đơn không bị hủy, sự kiện còn `PUBLISHED` và ghế hoặc tồn kho vé đứng còn dùng được thì khôi phục và cấp vé; ngược lại (kể cả đơn người mua đã hủy) đơn chuyển sang `PAYMENT_EXPIRED_REFUND_PENDING`, tạo bản ghi hoàn tiền 100% và ghi các sự kiện outbox `REFUND_REQUESTED` và `PAYMENT_EXPIRED_REFUND_NOTICE`. IPN thất bại đến muộn vẫn ghi nhận để đối soát thủ công (`MANUAL_REVIEW`).
 
 ### Kiểm thử theo tầng
 
