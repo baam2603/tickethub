@@ -34,16 +34,19 @@ import {
   outbox,
 } from "../src/database/schema";
 import { env } from "../src/config/env.config";
-import {
-  processReportExport,
-  cleanupReportExports,
-} from "../src/contexts/operations/infrastructure/export-worker";
-import { refreshReportViews } from "../src/contexts/operations/infrastructure/report-data";
+import { createReportJobs } from "../src/contexts/operations/operations.composition";
 import { Ed25519QrTokenService } from "../src/contexts/ticketing/infrastructure/ed25519-qr-token.service";
 
-import { OperationsModule } from "../src/contexts/operations/operations.module";
-import { REPORT_REDIS } from "../src/contexts/operations/infrastructure/reports.service";
+import {
+  OperationsModule,
+  REPORT_REDIS,
+} from "../src/contexts/operations/operations.module";
 import { TicketingModule } from "../src/contexts/ticketing/ticketing.module";
+
+const jobs = createReportJobs();
+const refreshReportViews = () => jobs.refresh();
+const processReportExport = (id: string) => jobs.exports.process(id);
+const cleanupReportExports = () => jobs.exports.cleanup();
 
 @Module({ imports: [OperationsModule, TicketingModule] })
 class W05Module {}

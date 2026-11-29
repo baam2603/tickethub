@@ -1,11 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { sqlClient } from "../../database/db";
-import { refreshReportViews } from "./infrastructure/report-data";
-import {
-  cleanupReportExports,
-  processReportExport,
-} from "./infrastructure/export-worker";
-import { processReportNotification } from "./infrastructure/report-notifications";
+import { createReportJobs } from "./operations.composition";
 let stopping = false;
 process.once("SIGINT", () => {
   stopping = true;
@@ -14,18 +9,19 @@ process.once("SIGTERM", () => {
   stopping = true;
 });
 async function main() {
+  const jobs = createReportJobs();
   let refreshed = 0;
   do {
     let processed: boolean;
     try {
       if (Date.now() - refreshed >= 300000) {
-        if (await refreshReportViews()) refreshed = Date.now();
-        await cleanupReportExports();
+        if (await jobs.refresh()) refreshed = Date.now();
+        await jobs.exports.cleanup();
       }
-      processed = await processReportExport();
+      processed = await jobs.exports.process();
       // Loi cau hinh/provider thong bao khong chan xu ly file tiep theo.
       try {
-        processed = (await processReportNotification()) || processed;
+        processed = (await jobs.notifications.process()) || processed;
       } catch {
         console.error(
           "Report email delivery is unavailable; check configuration.",

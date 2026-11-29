@@ -1,10 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
 import { and, desc, eq } from "drizzle-orm";
-import argon2 from "argon2";
 import { db } from "../../../database/db";
 import {
   auditLog,
@@ -13,12 +7,9 @@ import {
   organizerStaff,
   users,
 } from "../../../database/schema";
-import { requireEvent, requireOrganizer } from "./access";
-import type {
-  Page,
-  StaffCreate,
-  StaffUpdate,
-} from "../domain/operations.schemas";
+import type { StaffRepository } from "../domain/operations.ports";
+import type { Page, StaffUpdate } from "../domain/operations.schemas";
+
 const publicStaff = {
   id: users.id,
   email: users.email,
@@ -27,11 +18,33 @@ const publicStaff = {
   status: users.status,
   createdAt: users.createdAt,
 };
-@Injectable()
-export class StaffService {
-  async create(userId: string, input: StaffCreate) {
-    const profile = await requireOrganizer(userId);
-    const passwordHash = await argon2.hash(input.password);
+const offset = (page: Page) => (page.page - 1) * page.limit;
+
+function isUniqueViolation(error: unknown): boolean {
+  const cause =
+    error && typeof error === "object" && "cause" in error
+      ? error.cause
+      : error;
+  return Boolean(
+    cause &&
+    typeof cause === "object" &&
+    "code" in cause &&
+    cause.code === "23505",
+  );
+}
+
+/** Mỗi thao tác ghi lưu audit log trong cùng giao dịch. */
+export class DrizzleStaffRepository implements StaffRepository {
+  async create(
+    actorId: string,
+    organizerId: string,
+    input: {
+      email: string;
+      fullName: string;
+      phone?: string | undefined;
+      passwordHash: string;
+    },
+  ) {
     try {
       return await db.transaction(async (tx) => {
         const [staff] = await tx
@@ -40,7 +53,7 @@ export class StaffService {
             email: input.email,
             fullName: input.fullName,
             phone: input.phone ?? null,
-            passwordHash,
+            passwordHash: input.passwordHash,
             role: "GATE_STAFF",
             status: "ACTIVE",
             emailVerifiedAt: new Date(),
@@ -48,45 +61,40 @@ export class StaffService {
           .returning(publicStaff);
         await tx
           .insert(organizerStaff)
-          .values({ userId: staff!.id, organizerId: profile.id });
+          .values({ userId: staff!.id, organizerId });
         await tx.insert(auditLog).values({
-          actorId: userId,
+          actorId,
           actorRole: "ORGANIZER",
           action: "GATE_STAFF_CREATED",
           targetType: "USER",
           targetId: staff!.id,
-          changes: { organizerId: profile.id },
+          changes: { organizerId },
         });
         return staff!;
       });
     } catch (error) {
-      const cause =
-        error && typeof error === "object" && "cause" in error
-          ? error.cause
-          : error;
-      if (
-        cause &&
-        typeof cause === "object" &&
-        "code" in cause &&
-        cause.code === "23505"
-      )
-        throw new ConflictException("EMAIL_ALREADY_EXISTS");
+      if (isUniqueViolation(error)) return null;
       throw error;
     }
   }
-  async list(userId: string, page: Page) {
-    const profile = await requireOrganizer(userId);
+
+  list(organizerId: string, page: Page) {
     return db
       .select(publicStaff)
       .from(users)
       .innerJoin(organizerStaff, eq(organizerStaff.userId, users.id))
-      .where(eq(organizerStaff.organizerId, profile.id))
+      .where(eq(organizerStaff.organizerId, organizerId))
       .orderBy(desc(users.createdAt), desc(users.id))
       .limit(page.limit + 1)
-      .offset((page.page - 1) * page.limit);
+      .offset(offset(page));
   }
-  async update(userId: string, staffId: string, input: StaffUpdate) {
-    const profile = await requireOrganizer(userId);
+
+  update(
+    actorId: string,
+    organizerId: string,
+    staffId: string,
+    input: StaffUpdate,
+  ) {
     return db.transaction(async (tx) => {
       const [staff] = await tx
         .select({ id: users.id })
@@ -95,41 +103,41 @@ export class StaffService {
         .where(
           and(
             eq(users.id, staffId),
-            eq(organizerStaff.organizerId, profile.id),
+            eq(organizerStaff.organizerId, organizerId),
             eq(users.role, "GATE_STAFF"),
           ),
         )
         .for("update", { of: users });
-      if (!staff) throw new NotFoundException("STAFF_NOT_FOUND");
+      if (!staff) return null;
       const [updated] = await tx
         .update(users)
         .set({ ...input, updatedAt: new Date() })
         .where(eq(users.id, staffId))
         .returning(publicStaff);
       await tx.insert(auditLog).values({
-        actorId: userId,
+        actorId,
         actorRole: "ORGANIZER",
         action: "GATE_STAFF_UPDATED",
         targetType: "USER",
         targetId: staffId,
         changes: input,
       });
-      return updated;
+      return updated!;
     });
   }
-  async createGate(
-    userId: string,
+
+  createGate(
+    actorId: string,
     eventId: string,
     input: { name: string; locationDesc?: string | undefined },
   ) {
-    await requireEvent(userId, eventId);
     return db.transaction(async (tx) => {
       const [gate] = await tx
         .insert(gates)
         .values({ eventId, ...input })
         .returning();
       await tx.insert(auditLog).values({
-        actorId: userId,
+        actorId,
         actorRole: "ORGANIZER",
         action: "GATE_CREATED",
         targetType: "GATE",
@@ -139,22 +147,23 @@ export class StaffService {
       return gate!;
     });
   }
-  async listGates(userId: string, eventId: string, page: Page) {
-    await requireEvent(userId, eventId);
+
+  listGates(eventId: string, page: Page) {
     return db
       .select()
       .from(gates)
       .where(eq(gates.eventId, eventId))
       .orderBy(gates.name, gates.id)
       .limit(page.limit + 1)
-      .offset((page.page - 1) * page.limit);
+      .offset(offset(page));
   }
-  async assign(
-    userId: string,
+
+  assign(
+    actorId: string,
+    organizerId: string,
     eventId: string,
     input: { userId: string; gateId: string },
   ) {
-    const { profile } = await requireEvent(userId, eventId);
     return db.transaction(async (tx) => {
       const [staff] = await tx
         .select({ id: users.id })
@@ -165,15 +174,16 @@ export class StaffService {
             eq(users.id, input.userId),
             eq(users.role, "GATE_STAFF"),
             eq(users.status, "ACTIVE"),
-            eq(organizerStaff.organizerId, profile.id),
+            eq(organizerStaff.organizerId, organizerId),
           ),
         )
         .for("update", { of: users });
-      if (!staff) throw new NotFoundException("STAFF_NOT_FOUND");
-      const gate = await tx.query.gates.findFirst({
-        where: and(eq(gates.id, input.gateId), eq(gates.eventId, eventId)),
-      });
-      if (!gate) throw new NotFoundException("GATE_NOT_FOUND");
+      if (!staff) return "STAFF_NOT_FOUND" as const;
+      const [gate] = await tx
+        .select({ id: gates.id })
+        .from(gates)
+        .where(and(eq(gates.id, input.gateId), eq(gates.eventId, eventId)));
+      if (!gate) return "GATE_NOT_FOUND" as const;
       const [assignment] = await tx
         .insert(eventStaff)
         .values({
@@ -188,18 +198,18 @@ export class StaffService {
         })
         .returning();
       await tx.insert(auditLog).values({
-        actorId: userId,
+        actorId,
         actorRole: "ORGANIZER",
         action: "GATE_STAFF_ASSIGNED",
         targetType: "EVENT",
         targetId: eventId,
         changes: input,
       });
-      return assignment;
+      return assignment!;
     });
   }
-  async assignments(userId: string, eventId: string, page: Page) {
-    await requireEvent(userId, eventId);
+
+  assignments(eventId: string, page: Page) {
     return db
       .select({
         id: eventStaff.id,
@@ -214,27 +224,27 @@ export class StaffService {
       .where(eq(eventStaff.eventId, eventId))
       .orderBy(users.fullName, users.id)
       .limit(page.limit + 1)
-      .offset((page.page - 1) * page.limit);
+      .offset(offset(page));
   }
-  async unassign(userId: string, eventId: string, staffId: string) {
-    await requireEvent(userId, eventId);
-    await db.transaction(async (tx) => {
+
+  unassign(actorId: string, eventId: string, staffId: string) {
+    return db.transaction(async (tx) => {
       const removed = await tx
         .delete(eventStaff)
         .where(
           and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, staffId)),
         )
         .returning();
-      if (!removed.length) throw new NotFoundException("ASSIGNMENT_NOT_FOUND");
+      if (!removed.length) return false;
       await tx.insert(auditLog).values({
-        actorId: userId,
+        actorId,
         actorRole: "ORGANIZER",
         action: "GATE_STAFF_UNASSIGNED",
         targetType: "EVENT",
         targetId: eventId,
         changes: { staffId },
       });
+      return true;
     });
-    return { removed: true };
   }
 }

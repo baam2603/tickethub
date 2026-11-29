@@ -1,7 +1,11 @@
-import { UnprocessableEntityException } from "@nestjs/common";
-import type { ReportPeriod } from "../domain/operations.schemas";
-import { sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db } from "../../../database/db";
+import { gateCheckinLogs } from "../../../database/schema";
+import type { ReportReader } from "../domain/operations.ports";
+import type { Page, ReportPeriod } from "../domain/operations.schemas";
+import type { PayoutFees } from "../domain/report.models";
+import { readCheckinSummary } from "./checkin-summary";
+
 export async function refreshReportViews() {
   return db.transaction(
     async (tx) => {
@@ -26,11 +30,11 @@ export async function refreshReportViews() {
     { isolationLevel: "repeatable read" },
   );
 }
-export async function readReport(
+async function readSnapshot(
   eventId: string,
   organizerId: string,
   period: ReportPeriod = {},
-  maxRows = 10000,
+  maxRows: number,
 ) {
   return db.transaction(
     async (tx) => {
@@ -70,18 +74,9 @@ export async function readReport(
           and ticket_type_id is not null
         group by event_id,organizer_id,ticket_type_id,ticket_type_name,report_date
         order by report_date,ticket_type_id limit ${maxRows + 1}`);
-      if (sales.length > maxRows)
-        throw new UnprocessableEntityException({
-          code: "REPORT_TOO_LARGE",
-          message: `Thu hep khoang ngay hoac xuat nen (gioi han ${maxRows} dong hang ve/ngay).`,
-        });
-      const finalized =
+      const payouts =
         summary && !isFiltered
-          ? await tx.execute<{
-              platformFee: string;
-              gatewayFee: string;
-              netPayout: string;
-            }>(sql`
+          ? await tx.execute<PayoutFees & Record<string, unknown>>(sql`
           SELECT platform_fee::text AS "platformFee", gateway_fee::text AS "gatewayFee",
             net_payout::text AS "netPayout"
           FROM payouts
@@ -89,49 +84,37 @@ export async function readReport(
           LIMIT 2
         `)
           : [];
-      const fees =
-        finalized.length === 1
-          ? { status: "FINALIZED", ...finalized[0]! }
-          : {
-              status: "NOT_CONFIGURED",
-              platformFee: null,
-              gatewayFee: null,
-              netPayout: null,
-            };
       return {
         summary: summary ?? null,
         sales: Array.from(sales),
-        analytics: summary
-          ? {
-              cancellationPercentage:
-                Number(summary.total_sold_tickets) +
-                  Number(summary.total_cancelled_tickets) ===
-                0
-                  ? 0
-                  : Math.round(
-                      (Number(summary.total_cancelled_tickets) * 10000) /
-                        (Number(summary.total_sold_tickets) +
-                          Number(summary.total_cancelled_tickets)),
-                    ) / 100,
-              fees,
-            }
-          : null,
-        period: {
-          fromDate: period.fromDate ?? null,
-          toDate: period.toDate ?? null,
-          ticketTypeId: period.ticketTypeId ?? null,
-          voucherCode: period.voucherCode ?? null,
-          timezone: "Asia/Ho_Chi_Minh",
-          refundBasis: "COMPLETION_DATE",
-          ticketBasis: "PAYMENT_DATE_CURRENT_STATUS",
-        },
+        payouts: Array.from(payouts),
       };
     },
     { isolationLevel: "repeatable read" },
   );
 }
 
-export function reportFactsWhere(
+async function readVouchers(
+  eventId: string,
+  organizerId: string,
+  filter: ReportPeriod & Page,
+) {
+  const where = reportFactsWhere(eventId, organizerId, filter);
+  return Array.from(
+    await db.execute(sql`
+    select voucher_code as "voucherCode",count(distinct order_id) filter(where source='PAYMENT')::bigint as "paidOrders",
+      sum(gross_revenue)::numeric as "grossRevenue",sum(discount_amount)::numeric as "discountAmount",
+      sum(paid_revenue)::numeric as "paidRevenue",sum(total_refunded_amount)::numeric as "refundedAmount",
+      sum(net_revenue)::numeric as "netRevenue",sum(total_sold_tickets)::bigint as "validTickets",
+      max(refreshed_at) as "refreshedAt"
+    from mv_event_report_facts where ${where}
+    group by voucher_code order by voucher_code nulls first
+    limit ${filter.limit + 1} offset ${(filter.page - 1) * filter.limit}
+  `),
+  );
+}
+
+function reportFactsWhere(
   eventId: string,
   organizerId: string,
   period: ReportPeriod,
@@ -140,4 +123,21 @@ export function reportFactsWhere(
     ${period.fromDate ? sql`and report_date >= ${period.fromDate}::date and report_date <= ${period.toDate}::date` : sql``}
     ${period.ticketTypeId ? sql`and ticket_type_id=${period.ticketTypeId}` : sql``}
     ${period.voucherCode ? sql`and voucher_code=${period.voucherCode}` : sql``}`;
+}
+
+export class DrizzleReportReader implements ReportReader {
+  read = readSnapshot;
+  vouchers = readVouchers;
+  checkinSummary = readCheckinSummary;
+  refresh = refreshReportViews;
+
+  checkinHistory(eventId: string, page: Page) {
+    return db
+      .select()
+      .from(gateCheckinLogs)
+      .where(eq(gateCheckinLogs.eventId, eventId))
+      .orderBy(desc(gateCheckinLogs.checkedInAt), desc(gateCheckinLogs.id))
+      .limit(page.limit + 1)
+      .offset((page.page - 1) * page.limit);
+  }
 }

@@ -30,7 +30,16 @@ import {
   ReportListSchema,
   paginated,
 } from "../domain/operations.schemas";
-import { ReportsService } from "../application/operations.ports";
+import { ReportsService } from "../application/reports.service";
+import { mapOperationsErrors } from "./operations-http";
+function downloadUrl(
+  eventId: string,
+  job: { id: string; status: string; expiresAt: Date | null },
+) {
+  return job.status === "COMPLETED" && job.expiresAt
+    ? `/api/v1/organizer/events/${eventId}/reports/exports/${job.id}/download`
+    : null;
+}
 @Controller("api/v1/organizer/events")
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles("ORGANIZER")
@@ -45,10 +54,12 @@ export class ReportsController {
   ) {
     return {
       success: true,
-      data: await this.service.report(
-        u.userId,
-        id,
-        parseInput(ReportPeriodSchema, query),
+      data: await mapOperationsErrors(() =>
+        this.service.report(
+          u.userId,
+          id,
+          parseInput(ReportPeriodSchema, query),
+        ),
       ),
     };
   }
@@ -60,7 +71,12 @@ export class ReportsController {
     const filter = parseInput(ReportListSchema, query);
     return {
       success: true,
-      ...paginated(await this.service.vouchers(u.userId, id, filter), filter),
+      ...paginated(
+        await mapOperationsErrors(() =>
+          this.service.vouchers(u.userId, id, filter),
+        ),
+        filter,
+      ),
     };
   }
   @Get(":eventId/checkins/summary") async checkinSummary(
@@ -69,7 +85,9 @@ export class ReportsController {
   ) {
     return {
       success: true,
-      data: await this.service.checkinSummary(u.userId, id),
+      data: await mapOperationsErrors(() =>
+        this.service.checkinSummary(u.userId, id),
+      ),
     };
   }
   @Get(":eventId/checkins") async history(
@@ -80,7 +98,12 @@ export class ReportsController {
     const page = parseInput(PageSchema, query);
     return {
       success: true,
-      ...paginated(await this.service.history(u.userId, id, page), page),
+      ...paginated(
+        await mapOperationsErrors(() =>
+          this.service.history(u.userId, id, page),
+        ),
+        page,
+      ),
     };
   }
   @Post(":eventId/reports/exports") @HttpCode(202) async create(
@@ -91,7 +114,9 @@ export class ReportsController {
     const input = parseInput(ExportSchema, body);
     return {
       success: true,
-      data: await this.service.createExport(u.userId, id, input.format, input),
+      data: await mapOperationsErrors(() =>
+        this.service.createExport(u.userId, id, input.format, input),
+      ),
     };
   }
   @Get(":eventId/reports/exports") async list(
@@ -100,9 +125,27 @@ export class ReportsController {
     @Query() query: unknown,
   ) {
     const page = parseInput(PageSchema, query);
+    const jobs = await mapOperationsErrors(() =>
+      this.service.listExports(u.userId, id, page),
+    );
     return {
       success: true,
-      ...paginated(await this.service.listExports(u.userId, id, page), page),
+      ...paginated(
+        jobs.map((job) => ({
+          id: job.id,
+          status: job.status,
+          format: job.format,
+          createdAt: job.createdAt,
+          expiresAt: job.expiresAt,
+          errorMessage: job.errorMessage,
+          ticketTypeId: job.ticketTypeId,
+          voucherCode: job.voucherCode,
+          fromDate: job.fromDate,
+          toDate: job.toDate,
+          downloadUrl: downloadUrl(id, job),
+        })),
+        page,
+      ),
     };
   }
   @Get(":eventId/reports/exports/:exportId") async status(
@@ -110,7 +153,9 @@ export class ReportsController {
     @Param("eventId", new ParseUUIDPipe()) id: string,
     @Param("exportId", new ParseUUIDPipe()) jobId: string,
   ) {
-    const job = await this.service.exportStatus(u.userId, id, jobId);
+    const job = await mapOperationsErrors(() =>
+      this.service.exportStatus(u.userId, id, jobId),
+    );
     return {
       success: true,
       data: {
@@ -124,10 +169,7 @@ export class ReportsController {
         fromDate: job.fromDate,
         toDate: job.toDate,
         errorMessage: job.errorMessage,
-        downloadUrl:
-          job.status === "COMPLETED"
-            ? `/api/v1/organizer/events/${id}/reports/exports/${job.id}/download`
-            : null,
+        downloadUrl: downloadUrl(id, job),
       },
     };
   }
@@ -137,7 +179,9 @@ export class ReportsController {
     @Param("exportId", new ParseUUIDPipe()) jobId: string,
     @Res() reply: FastifyReply,
   ) {
-    const job = await this.service.download(u.userId, id, jobId);
+    const job = await mapOperationsErrors(() =>
+      this.service.download(u.userId, id, jobId),
+    );
     const file = job.filePath;
     try {
       await access(file);

@@ -21,7 +21,8 @@ import {
   CurrentUser,
   AuthenticatedUser,
 } from "../../identity/interface/decorators/current-user.decorator";
-import { StaffService } from "../application/operations.ports";
+import { StaffService } from "../application/staff.service";
+import { mapOperationsErrors } from "./operations-http";
 import {
   AssignmentSchema,
   GateSchema,
@@ -51,9 +52,8 @@ export class OperationsController {
   ) {
     return {
       success: true,
-      data: await this.service.create(
-        user.userId,
-        parseInput(StaffCreateSchema, body),
+      data: await mapOperationsErrors(() =>
+        this.service.create(user.userId, parseInput(StaffCreateSchema, body)),
       ),
     };
   }
@@ -64,7 +64,10 @@ export class OperationsController {
     const page = parseInput(PageSchema, query);
     return {
       success: true,
-      ...paginated(await this.service.list(user.userId, page), page),
+      ...paginated(
+        await mapOperationsErrors(() => this.service.list(user.userId, page)),
+        page,
+      ),
     };
   }
   @Patch("staff/:staffId") async update(
@@ -74,10 +77,12 @@ export class OperationsController {
   ) {
     return {
       success: true,
-      data: await this.service.update(
-        user.userId,
-        id,
-        parseInput(StaffUpdateSchema, body),
+      data: await mapOperationsErrors(() =>
+        this.service.update(
+          user.userId,
+          id,
+          parseInput(StaffUpdateSchema, body),
+        ),
       ),
     };
   }
@@ -88,10 +93,8 @@ export class OperationsController {
   ) {
     return {
       success: true,
-      data: await this.service.createGate(
-        user.userId,
-        id,
-        parseInput(GateSchema, body),
+      data: await mapOperationsErrors(() =>
+        this.service.createGate(user.userId, id, parseInput(GateSchema, body)),
       ),
     };
   }
@@ -103,7 +106,12 @@ export class OperationsController {
     const page = parseInput(GatePageSchema, query);
     return {
       success: true,
-      ...paginated(await this.service.listGates(user.userId, id, page), page),
+      ...paginated(
+        await mapOperationsErrors(() =>
+          this.service.listGates(user.userId, id, page),
+        ),
+        page,
+      ),
     };
   }
   @Post("events/:eventId/staff") async assign(
@@ -113,10 +121,12 @@ export class OperationsController {
   ) {
     return {
       success: true,
-      data: await this.service.assign(
-        user.userId,
-        id,
-        parseInput(AssignmentSchema, body),
+      data: await mapOperationsErrors(() =>
+        this.service.assign(
+          user.userId,
+          id,
+          parseInput(AssignmentSchema, body),
+        ),
       ),
     };
   }
@@ -128,7 +138,12 @@ export class OperationsController {
     const page = parseInput(GatePageSchema, query);
     return {
       success: true,
-      ...paginated(await this.service.assignments(user.userId, id, page), page),
+      ...paginated(
+        await mapOperationsErrors(() =>
+          this.service.assignments(user.userId, id, page),
+        ),
+        page,
+      ),
     };
   }
   @Delete("events/:eventId/staff/:staffId") @HttpCode(200) async unassign(
@@ -138,7 +153,9 @@ export class OperationsController {
   ) {
     return {
       success: true,
-      data: await this.service.unassign(user.userId, id, staff),
+      data: await mapOperationsErrors(() =>
+        this.service.unassign(user.userId, id, staff),
+      ),
     };
   }
 }
