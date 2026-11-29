@@ -2,7 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  GoneException,
   NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import { PayoutDomainError } from "../domain/payout.errors";
 
@@ -29,6 +32,12 @@ export async function mapPayoutErrors<T>(work: () => Promise<T>): Promise<T> {
         throw new ConflictException(body);
       case "FORBIDDEN":
         throw new ForbiddenException(body);
+      case "GONE":
+        throw new GoneException(body);
+      case "UNPROCESSABLE":
+        throw new UnprocessableEntityException(body);
+      case "UNAVAILABLE":
+        throw new ServiceUnavailableException(body);
       default:
         throw new BadRequestException(body);
     }

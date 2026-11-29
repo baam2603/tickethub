@@ -7,7 +7,14 @@ export interface VnpayReportRow {
 }
 
 export interface ReconciliationLedger {
-  eventOrders: { id: string; code: string; status: string; amount: string }[];
+  eventOrders: {
+    id: string;
+    code: string;
+    status: string;
+    amount: string;
+    /** null khi đơn chưa từng được ghi nhận thanh toán và cấp vé. */
+    paidAt: Date | null;
+  }[];
   payments: {
     orderId: string;
     ref: string;

@@ -54,13 +54,13 @@ WITH order_provider AS (
     (coalesce(paid_at, created_at) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS report_date,
     final_amount AS paid, 0::numeric AS refunded
   FROM order_provider
-  WHERE paid_at IS NOT NULL OR status IN ('PAID','REFUNDED','PAYMENT_EXPIRED_REFUND_PENDING')
+  WHERE paid_at IS NOT NULL
   UNION ALL
   SELECT o.event_id, o.provider,
     (coalesce(r.processed_at, r.updated_at) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS report_date,
     0::numeric, r.amount
   FROM refunds r JOIN order_provider o ON o.id = r.order_id
-  WHERE r.status = 'COMPLETED'
+  WHERE r.status = 'COMPLETED' AND o.paid_at IS NOT NULL
 )
 SELECT m.event_id, m.report_date, m.provider, e.organizer_id, e.category, e.city,
   sum(m.paid) AS paid_revenue, sum(m.refunded) AS total_refunded_amount,

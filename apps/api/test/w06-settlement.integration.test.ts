@@ -28,11 +28,12 @@ import {
   users,
 } from "../src/database/schema";
 import { PayoutModule } from "../src/contexts/payout/payout.module";
-import { ReconciliationsService } from "../src/contexts/payout/infrastructure/reconciliations.service";
-import { processAdminSettlementExport } from "../src/contexts/payout/infrastructure/admin-settlement-exports";
-import { processPayoutApprovalRetry } from "../src/contexts/payout/payout-approval.worker";
+import { createPayoutServices } from "../src/contexts/payout/payout.composition";
 import { PAYOUT_APPROVAL_RETRY } from "../src/contexts/payout/domain/approval-intent";
-import { retryPayoutApproval } from "../src/contexts/payout/infrastructure/approval-retry";
+
+const services = createPayoutServices();
+const processPayoutApprovalRetry = () => services.approvalRetries.process();
+const processAdminSettlementExport = () => services.exportJobs.process();
 
 const jwt = new JwtService({ secret: env.JWT_SECRET });
 @Module({ imports: [PayoutModule] })
@@ -61,12 +62,13 @@ describe("W06 BE2: đối soát VNPay và quyết toán UC11 qua HTTP", () => {
   let eventId: string;
   let otherEvent: string;
   let orderId: string;
+  let lateOrderId = "";
   let paymentRef: string;
   let paymentNumber: string;
   let refundNumber: string;
   let report: string;
   const now = new Date();
-  const reconciliation = new ReconciliationsService();
+  const reconciliation = services.reconciliationCommands;
 
   async function http(
     path: string,
@@ -237,6 +239,10 @@ describe("W06 BE2: đối soát VNPay và quyết toán UC11 qua HTTP", () => {
       await db
         .delete(reconciliationReports)
         .where(inArray(reconciliationReports.eventId, createdEvents));
+      if (lateOrderId) {
+        await db.delete(refunds).where(eq(refunds.orderId, lateOrderId));
+        await db.delete(orders).where(eq(orders.id, lateOrderId));
+      }
       if (orderId) {
         await db.delete(refunds).where(eq(refunds.orderId, orderId));
         await db.delete(transactions).where(eq(transactions.orderId, orderId));
@@ -563,6 +569,27 @@ describe("W06 BE2: đối soát VNPay và quyết toán UC11 qua HTTP", () => {
   });
 
   it("tổng hợp số liệu theo bộ lọc và xuất CSV an toàn", async () => {
+    const [late] = await db
+      .insert(orders)
+      .values({
+        orderCode: `W06L-${randomUUID().slice(0, 20)}`,
+        userId: buyer,
+        eventId,
+        totalAmount: "500000",
+        finalAmount: "500000",
+        expiresAt: now,
+        status: "REFUNDED",
+      })
+      .returning({ id: orders.id });
+    lateOrderId = late!.id;
+    await db.insert(refunds).values({
+      orderId: late!.id,
+      amount: "500000",
+      status: "COMPLETED",
+      processedAt: now,
+      reason: "PAYMENT_EXPIRED",
+      idempotencyKey: randomUUID(),
+    });
     let refreshed = false;
     for (let index = 0; index < 10 && !refreshed; index++) {
       refreshed = await refreshReportViews();
@@ -625,30 +652,38 @@ describe("W06 BE2: đối soát VNPay và quyết toán UC11 qua HTTP", () => {
   });
 
   it("thử lại lỗi rollback đã xác nhận và giữ nguyên lỗi nghiệp vụ", async () => {
-    let attempts = 0;
-    const result = await retryPayoutApproval(randomUUID(), async () => {
-      if (++attempts < 3)
-        throw Object.assign(new Error("Serialization failure"), {
-          code: "40001",
-        });
-      return "OK";
+    const attempt = (failures: unknown[]) => {
+      let calls = 0;
+      const { commands } = createPayoutServices({
+        uow: {
+          run: async <T>() => {
+            const failure = failures[calls++];
+            if (failure) throw failure;
+            return "OK" as T;
+          },
+          isConfirmedRollback: (error: unknown) =>
+            (error as { code?: string }).code === "40001",
+          runApprovalJob: async () => null,
+        },
+      });
+      return {
+        result: commands.approvePayout(randomUUID(), randomUUID()),
+        calls: () => calls,
+      };
+    };
+    const rollback = Object.assign(new Error("Serialization failure"), {
+      code: "40001",
     });
-    assert.equal(result, "OK");
-    assert.equal(attempts, 3);
-    let exhausted = 0;
-    await assert.rejects(
-      retryPayoutApproval(randomUUID(), async () => {
-        exhausted++;
-        throw new Error("Write conflict", { cause: { code: "40P01" } });
-      }),
-      /PAYOUT_APPROVAL_RETRY_EXHAUSTED/,
-    );
-    assert.equal(exhausted, 3);
-    await assert.rejects(
-      retryPayoutApproval(randomUUID(), async () => {
-        throw new Error("CLEAN_CURRENT_RECONCILIATION_REQUIRED");
-      }),
-      /CLEAN_CURRENT_RECONCILIATION_REQUIRED/,
-    );
+    const recovered = attempt([rollback, rollback]);
+    assert.equal(await recovered.result, "OK");
+    assert.equal(recovered.calls(), 3);
+    const exhausted = attempt([rollback, rollback, rollback]);
+    await assert.rejects(exhausted.result, /PAYOUT_APPROVAL_RETRY_EXHAUSTED/);
+    assert.equal(exhausted.calls(), 3);
+    const business = attempt([
+      new Error("CLEAN_CURRENT_RECONCILIATION_REQUIRED"),
+    ]);
+    await assert.rejects(business.result, /CLEAN_CURRENT_RECONCILIATION/);
+    assert.equal(business.calls(), 1);
   });
 });

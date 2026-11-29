@@ -1,14 +1,14 @@
 import { open } from "node:fs/promises";
 import { GeneratePayoutSchema } from "@tickethub/shared";
-import { HttpException } from "@nestjs/common";
 import { sqlClient } from "../../database/db";
-import { ReconciliationsService } from "./infrastructure/reconciliations.service";
+import { PayoutDomainError } from "./domain/payout.errors";
+import { MAX_REPORT_BYTES } from "./domain/vnpay-report";
+import { createPayoutServices } from "./payout.composition";
 import {
   flushPaymentMonitoring,
   initializePaymentMonitoring,
   paymentSignal,
 } from "../../monitoring/payment-monitoring";
-import { MAX_REPORT_BYTES } from "./infrastructure/vnpay-report";
 
 async function main() {
   initializePaymentMonitoring();
@@ -46,7 +46,11 @@ async function main() {
   } finally {
     await file.close();
   }
-  const result = await new ReconciliationsService().importReport(eventId, csv);
+  const result =
+    await createPayoutServices().reconciliationCommands.importReport(
+      eventId,
+      csv,
+    );
   const message = JSON.stringify({
     event: "vnpay.reconciliation.completed",
     ...result,
@@ -69,7 +73,7 @@ main()
   .catch((error: unknown) => {
     paymentSignal("vnpay.reconciliation.failed", "error", {
       reason:
-        error instanceof HttpException
+        error instanceof PayoutDomainError
           ? error.message
           : "CHECK_INPUT_OR_DATABASE",
     });

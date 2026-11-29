@@ -1,16 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { sql } from "drizzle-orm";
-import { db, sqlClient } from "../../database/db";
+import { sqlClient } from "../../database/db";
 import {
   flushPaymentMonitoring,
   initializePaymentMonitoring,
   paymentSignal,
 } from "../../monitoring/payment-monitoring";
-import { processPayoutApprovalRetry } from "./payout-approval.worker";
-import {
-  cleanupAdminSettlementExports,
-  processAdminSettlementExport,
-} from "./infrastructure/admin-settlement-exports";
+import { createPayoutServices } from "./payout.composition";
 
 let stopping = false;
 process.once("SIGTERM", () => {
@@ -22,19 +17,18 @@ process.once("SIGINT", () => {
 
 async function main() {
   initializePaymentMonitoring();
+  const jobs = createPayoutServices();
   let refreshed = 0;
   do {
     const once = process.argv.includes("--once");
     try {
       if (Date.now() - refreshed >= 300_000) {
-        await db.execute(
-          sql`REFRESH MATERIALIZED VIEW CONCURRENTLY mv_admin_settlement_daily`,
-        );
-        await cleanupAdminSettlementExports();
+        await jobs.refreshReports();
+        await jobs.exportJobs.cleanup();
         refreshed = Date.now();
       }
-      const approval = await processPayoutApprovalRetry();
-      const exported = await processAdminSettlementExport();
+      const approval = await jobs.approvalRetries.process();
+      const exported = await jobs.exportJobs.process();
       if (once) break;
       if (!approval && !exported) await delay(1000);
     } catch (error) {

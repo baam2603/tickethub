@@ -1,24 +1,35 @@
-import { Module } from "@nestjs/common";
+import {
+  Inject,
+  Logger,
+  Module,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
+import { env } from "../../config/env.config";
 import { IdentityModule } from "../identity/identity.module";
 import { PayoutCommands } from "./application/payout-commands.service";
 import { PayoutQueries } from "./application/payout-queries.service";
+import { ReconciliationCommands } from "./application/reconciliation-commands.service";
 import { ReconciliationQueries } from "./application/reconciliation-queries.service";
-import { SettlementOperations } from "./application/settlement-operations";
+import { SettlementReports } from "./application/settlement-reports.service";
+import { ActiveSettlementAdminGuard } from "./interface/active-settlement-admin.guard";
 import { AdminPayoutsController } from "./interface/admin-payouts.controller";
 import { OrganizerPayoutsController } from "./interface/organizer-payouts.controller";
 import { SettlementController } from "./interface/settlement.controller";
-import { ActiveSettlementAdminGuard } from "./interface/active-settlement-admin.guard";
-import { PayoutsService } from "./infrastructure/payouts.service";
-import { ReconciliationsService } from "./infrastructure/reconciliations.service";
-import {
-  readAdminSettlementReport,
-  renderAdminSettlementDownload,
-} from "./infrastructure/admin-settlement-report";
-import {
-  enqueueAdminSettlementExport,
-  listAdminSettlementExports,
-  downloadAdminSettlementExport,
-} from "./infrastructure/admin-settlement-exports";
+import { createPayoutServices } from "./payout.composition";
+
+const PAYOUT_SERVICES = Symbol("PAYOUT_SERVICES");
+type PayoutServices = ReturnType<typeof createPayoutServices>;
+const REPORT_REFRESH_MS = 5 * 60_000;
+
+const from = <K extends keyof PayoutServices>(
+  token: abstract new (...args: never[]) => PayoutServices[K],
+  key: K,
+) => ({
+  provide: token,
+  useFactory: (services: PayoutServices) => services[key],
+  inject: [PAYOUT_SERVICES],
+});
 
 @Module({
   imports: [IdentityModule],
@@ -29,36 +40,36 @@ import {
   ],
   providers: [
     ActiveSettlementAdminGuard,
-    PayoutsService,
-    ReconciliationsService,
-    { provide: PayoutCommands, useExisting: PayoutsService },
-    { provide: PayoutQueries, useExisting: PayoutsService },
-    { provide: ReconciliationQueries, useExisting: ReconciliationsService },
-    {
-      provide: SettlementOperations,
-      inject: [PayoutsService, ReconciliationsService],
-      useFactory: (
-        payouts: PayoutsService,
-        reconciliation: ReconciliationsService,
-      ): SettlementOperations => ({
-        isActiveAdmin: (userId) => payouts.isActiveAdmin(userId),
-        getInvestigations: (eventId, page, limit) =>
-          reconciliation.getInvestigations(eventId, page, limit),
-        getInvestigationItems: (eventId, caseId, page, limit) =>
-          reconciliation.getInvestigationItems(eventId, caseId, page, limit),
-        resolveInvestigations: (eventId, adminId, reason) =>
-          reconciliation.resolveInvestigations(eventId, adminId, reason),
-        readAdminSettlementReport,
-        renderAdminSettlementDownload,
-        enqueueAdminSettlementExport,
-        listAdminSettlementExports,
-        downloadAdminSettlementExport,
-        closeEvent: (eventId, actor) => payouts.closeEvent(eventId, actor),
-        releasePayout: (id, reason, actor) =>
-          payouts.releasePayout(id, reason, actor),
-      }),
-    },
+    { provide: PAYOUT_SERVICES, useFactory: () => createPayoutServices() },
+    from(PayoutCommands, "commands"),
+    from(PayoutQueries, "queries"),
+    from(ReconciliationQueries, "reconciliations"),
+    from(ReconciliationCommands, "reconciliationCommands"),
+    from(SettlementReports, "reports"),
   ],
   exports: [PayoutCommands, PayoutQueries, ReconciliationQueries],
 })
-export class PayoutModule {}
+export class PayoutModule implements OnModuleInit, OnModuleDestroy {
+  private refreshTimer: NodeJS.Timeout | undefined;
+
+  constructor(
+    @Inject(PAYOUT_SERVICES) private readonly services: PayoutServices,
+  ) {}
+
+  // API tự làm mới báo cáo UC11, không phụ thuộc tiến trình nền.
+  onModuleInit() {
+    if (env.NODE_ENV === "test") return;
+    const refresh = () =>
+      this.services
+        .refreshReports()
+        .catch((error: unknown) =>
+          new Logger(PayoutModule.name).error(String(error)),
+        );
+    void refresh();
+    this.refreshTimer = setInterval(refresh, REPORT_REFRESH_MS).unref();
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.refreshTimer);
+  }
+}

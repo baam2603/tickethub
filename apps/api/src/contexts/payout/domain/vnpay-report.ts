@@ -1,12 +1,12 @@
-import type { VnpayReportRow } from "../domain/reconciliation-model";
-import { BadRequestException } from "@nestjs/common";
+import { payoutErrors } from "./payout.errors";
+import type { VnpayReportRow } from "./reconciliation-model";
 
 export const MAX_REPORT_BYTES = 2 * 1024 * 1024;
 const MAX_REPORT_ROWS = 20_000;
 
 export function parseVnpayReport(csv: string): VnpayReportRow[] {
   if (Buffer.byteLength(csv, "utf8") > MAX_REPORT_BYTES) {
-    throw new BadRequestException("VNPAY_REPORT_TOO_LARGE");
+    throw payoutErrors.vnpayReportTooLarge();
   }
   const [header, ...lines] = csv
     .replace(/^\uFEFF/, "")
@@ -19,10 +19,9 @@ export function parseVnpayReport(csv: string): VnpayReportRow[] {
     columns(header).join(",") !==
       "vnp_TxnRef,vnp_TransactionNo,vnp_Amount,vnp_TransactionType"
   ) {
-    throw new BadRequestException("INVALID_VNPAY_REPORT_HEADER");
+    throw payoutErrors.invalidVnpayHeader();
   }
-  if (lines.length > MAX_REPORT_ROWS)
-    throw new BadRequestException("VNPAY_REPORT_TOO_LARGE");
+  if (lines.length > MAX_REPORT_ROWS) throw payoutErrors.vnpayReportTooLarge();
 
   const seen = new Set<string>();
   const paymentRefs = new Set<string>();
@@ -42,11 +41,11 @@ export function parseVnpayReport(csv: string): VnpayReportRow[] {
       amount <= 0 ||
       (type !== "01" && type !== "02" && type !== "03")
     ) {
-      throw new BadRequestException(`INVALID_VNPAY_REPORT_ROW: ${index + 2}`);
+      throw payoutErrors.invalidVnpayRow(index + 2);
     }
     const key = `${kind}:${number}`;
     if (seen.has(key) || (kind === "PAYMENT" && paymentRefs.has(ref))) {
-      throw new BadRequestException(`DUPLICATE_VNPAY_REPORT_ROW: ${index + 2}`);
+      throw payoutErrors.duplicateVnpayRow(index + 2);
     }
     seen.add(key);
     if (kind === "PAYMENT") paymentRefs.add(ref);

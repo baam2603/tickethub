@@ -24,7 +24,11 @@ import {
 import { Roles } from "../../identity/interface/decorators/roles.decorator";
 import { JwtAuthGuard } from "../../identity/interface/guards/jwt-auth.guard";
 import { RolesGuard } from "../../identity/interface/guards/roles.guard";
-import { SettlementOperations } from "../application/settlement-operations";
+import { PayoutCommands } from "../application/payout-commands.service";
+import { ReconciliationCommands } from "../application/reconciliation-commands.service";
+import { ReconciliationQueries } from "../application/reconciliation-queries.service";
+import { SettlementReports } from "../application/settlement-reports.service";
+import { mapPayoutErrors } from "./payout-http";
 import { ActiveSettlementAdminGuard } from "./active-settlement-admin.guard";
 import {
   AdminSettlementReportQuery,
@@ -60,8 +64,12 @@ function settlementDownload(
 @Roles(UserRole.ADMIN)
 export class SettlementController {
   constructor(
-    @Inject(SettlementOperations)
-    private readonly service: SettlementOperations,
+    @Inject(ReconciliationQueries)
+    private readonly reconciliations: ReconciliationQueries,
+    @Inject(ReconciliationCommands)
+    private readonly reconciliationCommands: ReconciliationCommands,
+    @Inject(SettlementReports) private readonly reports: SettlementReports,
+    @Inject(PayoutCommands) private readonly payouts: PayoutCommands,
   ) {}
 
   @Get("reconciliations/:eventId/investigations")
@@ -70,7 +78,9 @@ export class SettlementController {
     @Query() query: unknown,
   ) {
     const { page, limit } = parsePage(query);
-    const data = await this.service.getInvestigations(eventId, page, limit);
+    const data = await mapPayoutErrors(() =>
+      this.reconciliations.getInvestigations(eventId, page, limit),
+    );
     return { success: true, data };
   }
 
@@ -81,11 +91,8 @@ export class SettlementController {
     @Query() query: unknown,
   ) {
     const { page, limit } = parsePage(query);
-    const data = await this.service.getInvestigationItems(
-      eventId,
-      caseId,
-      page,
-      limit,
+    const data = await mapPayoutErrors(() =>
+      this.reconciliations.getInvestigationItems(eventId, caseId, page, limit),
     );
     return { success: true, data };
   }
@@ -99,10 +106,12 @@ export class SettlementController {
   ) {
     const parsed = HoldPayoutSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("INVALID_RESOLUTION");
-    const data = await this.service.resolveInvestigations(
-      eventId,
-      user.userId,
-      parsed.data.reason,
+    const data = await mapPayoutErrors(() =>
+      this.reconciliationCommands.resolveInvestigations(
+        eventId,
+        user.userId,
+        parsed.data.reason,
+      ),
     );
     return { success: true, data };
   }
@@ -115,15 +124,13 @@ export class SettlementController {
     const parsed = AdminSettlementReportQuery.safeParse(query);
     if (!parsed.success)
       throw new BadRequestException("INVALID_SETTLEMENT_REPORT_QUERY");
-    const items = await this.service.readAdminSettlementReport(parsed.data);
-    if (parsed.data.format !== "json") {
+    const items = await mapPayoutErrors(() => this.reports.read(parsed.data));
+    const { format } = parsed.data;
+    if (format !== "json") {
       reply.header("Cache-Control", "private, no-store");
       return settlementDownload(
-        await this.service.renderAdminSettlementDownload(
-          items,
-          parsed.data.format,
-        ),
-        parsed.data.format,
+        await mapPayoutErrors(() => this.reports.render(items, format)),
+        format,
       );
     }
     return {
@@ -145,10 +152,10 @@ export class SettlementController {
     const parsed = AdminSettlementReportQuery.safeParse(body);
     if (!parsed.success || parsed.data.format === "json")
       throw new BadRequestException("CSV_OR_XLSX_EXPORT_REQUIRED");
-    const data = await this.service.enqueueAdminSettlementExport(user.userId, {
-      ...parsed.data,
-      format: parsed.data.format,
-    });
+    const query = { ...parsed.data, format: parsed.data.format };
+    const data = await mapPayoutErrors(() =>
+      this.reports.enqueue(user.userId, query),
+    );
     return { success: true, data };
   }
 
@@ -158,10 +165,8 @@ export class SettlementController {
     @Query() query: unknown,
   ) {
     const { page, limit } = parsePage(query);
-    const data = await this.service.listAdminSettlementExports(
-      user.userId,
-      page,
-      limit,
+    const data = await mapPayoutErrors(() =>
+      this.reports.list(user.userId, page, limit),
     );
     return { success: true, data };
   }
@@ -172,9 +177,8 @@ export class SettlementController {
     @Param("id", ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const { bytes, format } = await this.service.downloadAdminSettlementExport(
-      user.userId,
-      id,
+    const { bytes, format } = await mapPayoutErrors(() =>
+      this.reports.download(user.userId, id),
     );
     reply.header("Cache-Control", "private, no-store");
     return settlementDownload(bytes, format);
@@ -186,7 +190,9 @@ export class SettlementController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const data = await this.service.closeEvent(id, user.userId);
+    const data = await mapPayoutErrors(() =>
+      this.payouts.closeEvent(id, user.userId),
+    );
     return { success: true, data };
   }
 
@@ -200,10 +206,8 @@ export class SettlementController {
     const parsed = HoldPayoutSchema.safeParse(body);
     if (!parsed.success)
       throw new BadRequestException("INVALID_RELEASE_REASON");
-    const data = await this.service.releasePayout(
-      id,
-      parsed.data.reason,
-      user.userId,
+    const data = await mapPayoutErrors(() =>
+      this.payouts.releasePayout(id, parsed.data.reason, user.userId),
     );
     return { success: true, data };
   }

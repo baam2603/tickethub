@@ -3,7 +3,6 @@ import type {
   PayoutFilterQueryDto,
   PayoutStatus,
   ReconciliationQueryDto,
-  ReconciliationStatus,
 } from "@tickethub/shared";
 
 export type {
@@ -49,11 +48,6 @@ export interface AuditMeta {
   userAgent?: string | undefined;
 }
 
-export type PayoutTransitionResult =
-  | { outcome: "UPDATED"; payout: Payout }
-  | { outcome: "NOT_FOUND" }
-  | { outcome: "ALREADY_PAID_OUT" };
-
 export interface PageMeta {
   total: number;
   page: number;
@@ -68,58 +62,3 @@ export interface Paged<T> {
 
 /** Dong danh sach quyet toan (so tien la so thuc, giong API cong bo). */
 export type PayoutListRow = Record<string, unknown> & { id: string };
-
-export interface ReconciliationOrder {
-  id: string;
-  orderCode: string;
-  eventId: string;
-  eventTitle: string;
-  status: string;
-  finalAmount: number;
-}
-
-export interface ReconciliationTransaction {
-  id: string;
-  orderId: string | null;
-  status: string;
-  amount: number;
-  transactionRef: string;
-  providerTxNumber: string | null;
-  bankCode: string | null;
-  payDate: Date | null;
-}
-
-export interface ReconciliationRefund {
-  orderId: string;
-  amount: number;
-}
-
-export interface ReconciliationItem {
-  orderId: string | null;
-  orderCode: string | null;
-  eventId: string | null;
-  eventTitle: string | null;
-  orderAmount: number;
-  paidAmount: number;
-  refundedAmount: number;
-  transactionRef: string | null;
-  providerTxNumber: string | null;
-  bankCode: string | null;
-  payDate: Date | null;
-  reconciliationStatus: ReconciliationStatus;
-}
-
-export interface ReconciliationSummary {
-  totalTransactions: number;
-  totalOrderAmount: number;
-  totalPaidAmount: number;
-  totalRefundedAmount: number;
-  matchedCount: number;
-  mismatchedCount: number;
-}
-
-export interface ReconciliationReport {
-  summary: ReconciliationSummary;
-  items: ReconciliationItem[];
-  meta: PageMeta;
-}

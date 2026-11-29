@@ -18,3 +18,7 @@ export type ApprovalSnapshot = Pick<
   ApprovalIntent,
   "payoutVersion" | "ledgerHash" | "sourceHash"
 >;
+
+/** Tổng số lượt duyệt, tính cả lượt gọi API. */
+export const APPROVAL_ATTEMPTS = 3;
+export const APPROVAL_RETRY_DELAY_MS = 50;
