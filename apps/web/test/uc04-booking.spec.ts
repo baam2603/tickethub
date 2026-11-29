@@ -69,9 +69,20 @@ test("Từ trang sự kiện giữ chỗ được và tới checkout", async ({ 
   orderId = (await response.json()).data.orderId;
   await page.getByRole("button", { name: /Thanh toán qua VNPay/ }).click();
   await expect(page).toHaveURL(`/checkout?orderId=${orderId}`);
-  await expect(
-    page.getByRole("button", { name: "Thanh toán ngay qua VNPay" }),
-  ).toBeVisible();
+  // API thật phải nhận yêu cầu thanh toán mà trang gửi đi.
+  await page.route("https://sandbox.vnpayment.vn/**", (route) => route.abort());
+  const payment = page.waitForResponse(
+    (reply) =>
+      reply.url().endsWith(`/payments/orders/${orderId}/vnpay`) &&
+      reply.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Thanh toán ngay qua VNPay" }).click();
+  const created = await payment;
+  // CI không có khóa VNPay nên không tạo được liên kết, nhưng yêu cầu vẫn phải
+  // qua được bước kiểm tra đầu vào của API.
+  expect(created.status()).not.toBe(400);
+  if (process.env.W04_E2E_ISOLATED === "true")
+    expect(created.status()).toBe(201);
 });
 
 test("Sự kiện không tồn tại không bị thay bằng sự kiện khác", async ({

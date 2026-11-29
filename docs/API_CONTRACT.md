@@ -526,6 +526,7 @@ Xem chi tiết chuyên sâu của một đơn hàng.
 Khởi tạo giao dịch thanh toán VNPay và nhận URL chuyển hướng đến cổng thanh toán VNPay.
 
 - Header: `Authorization: Bearer <accessToken>`
+- Header tùy chọn: `Idempotency-Key` phải là UUID, ngược lại trả 400. Web gửi mã đơn; không gửi thì API tự khóa theo đơn.
 - Response 200:
   ```json
   {

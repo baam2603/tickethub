@@ -200,7 +200,8 @@ function Checkout({ orderId }: { orderId: string }) {
       const response = VnpayPaymentResponseSchema.parse(
         await apiClient<unknown>(`/payments/orders/${order.id}/vnpay`, {
           method: "POST",
-          headers: { "Idempotency-Key": `vnpay:${order.id}` },
+          // API nhận UUID; mã đơn giữ nguyên qua mọi lần bấm lại.
+          headers: { "Idempotency-Key": order.id },
           body: "{}",
         }),
       );
