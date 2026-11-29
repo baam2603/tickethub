@@ -1,72 +1,107 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import type { ReconciliationQueryDto } from "@tickethub/shared";
 import { db } from "../../../database/db";
-import { events } from "../../../database/schema/events";
-import { orders } from "../../../database/schema/orders";
-import { refunds } from "../../../database/schema/refunds";
-import { transactions } from "../../../database/schema/transactions";
-import type {
-  ReconciliationOrder,
-  ReconciliationRefund,
-  ReconciliationTransaction,
-} from "../domain/payout.models";
+import { reconciliationCases } from "../../../database/schema";
 import type { ReconciliationReader } from "../domain/payout.ports";
+import type { ReconciliationItem } from "../domain/reconciliation-items";
 
 export class DrizzleReconciliationReader implements ReconciliationReader {
-  async listOrders(eventId?: string): Promise<ReconciliationOrder[]> {
-    const rows = await db
+  async read(query: ReconciliationQueryDto) {
+    const { page, limit, eventId, status } = query;
+    const scope = eventId ? sql`WHERE report.event_id = ${eventId}` : sql``;
+    const filter =
+      status !== "ALL"
+        ? sql`WHERE item->>'reconciliationStatus' = ${status}`
+        : sql``;
+    const [result] = await db.execute<{
+      summary: {
+        totalTransactions: number;
+        totalOrderAmount: number;
+        totalPaidAmount: number;
+        totalRefundedAmount: number;
+        matchedCount: number;
+        mismatchedCount: number;
+      };
+      items: ReconciliationItem[];
+      total: number;
+      report: {
+        sourceHash: string;
+        reconciledAt: string;
+        discrepancyCount: number;
+      } | null;
+    }>(sql`
+      WITH scoped AS (
+        SELECT report.* FROM reconciliation_reports report ${scope}
+      ), entries AS (
+        SELECT scoped.event_id, scoped.reconciled_at, expanded.item, expanded.ordinality
+        FROM scoped CROSS JOIN LATERAL jsonb_array_elements(scoped.items)
+          WITH ORDINALITY AS expanded(item, ordinality)
+      ), filtered AS (
+        SELECT * FROM entries ${filter}
+      ), paged AS (
+        SELECT * FROM filtered ORDER BY reconciled_at DESC, event_id, ordinality
+        LIMIT ${limit} OFFSET ${(page - 1) * limit}
+      )
+      SELECT
+        (SELECT jsonb_build_object(
+          'totalTransactions', count(*),
+          'totalOrderAmount', coalesce(sum((item->>'orderAmount')::numeric), 0),
+          'totalPaidAmount', coalesce(sum((item->>'paidAmount')::numeric), 0),
+          'totalRefundedAmount', coalesce(sum((item->>'refundedAmount')::numeric), 0),
+          'matchedCount', count(*) FILTER (WHERE item->>'reconciliationStatus' = 'MATCHED'),
+          'mismatchedCount', count(*) FILTER (WHERE item->>'reconciliationStatus' <> 'MATCHED')
+        ) FROM entries) AS summary,
+        (SELECT coalesce(jsonb_agg(item ORDER BY reconciled_at DESC, event_id, ordinality), '[]'::jsonb) FROM paged) AS items,
+        (SELECT count(*)::int FROM filtered) AS total,
+        (SELECT jsonb_build_object('sourceHash', source_hash, 'reconciledAt', reconciled_at, 'discrepancyCount', discrepancy_count)
+         FROM scoped WHERE ${eventId !== undefined} LIMIT 1) AS report
+    `);
+    return result!;
+  }
+
+  async listCases(eventId: string, page: number, limit: number) {
+    const cases = await db
       .select({
-        id: orders.id,
-        orderCode: orders.orderCode,
-        eventId: orders.eventId,
-        eventTitle: events.title,
-        status: orders.status,
-        finalAmount: orders.finalAmount,
+        id: reconciliationCases.id,
+        eventId: reconciliationCases.eventId,
+        sourceHash: reconciliationCases.sourceHash,
+        openedAt: reconciliationCases.openedAt,
+        resolvedAt: reconciliationCases.resolvedAt,
+        resolvedBy: reconciliationCases.resolvedBy,
+        resolution: reconciliationCases.resolution,
+        discrepancyCount: sql<number>`jsonb_array_length(${reconciliationCases.discrepancies})`,
       })
-      .from(orders)
-      .innerJoin(events, eq(orders.eventId, events.id))
-      .where(eventId ? eq(orders.eventId, eventId) : undefined)
-      .orderBy(desc(orders.createdAt));
-    return rows.map((r) => ({ ...r, finalAmount: Number(r.finalAmount || 0) }));
+      .from(reconciliationCases)
+      .where(eq(reconciliationCases.eventId, eventId))
+      .orderBy(desc(reconciliationCases.openedAt), desc(reconciliationCases.id))
+      .limit(limit + 1)
+      .offset((page - 1) * limit);
+    return cases;
   }
 
-  async listVnpayTransactions(
-    orderIds?: string[],
-  ): Promise<ReconciliationTransaction[]> {
-    const where = orderIds
-      ? and(
-          eq(transactions.provider, "VNPAY"),
-          inArray(transactions.orderId, orderIds),
-        )
-      : eq(transactions.provider, "VNPAY");
-    const rows = await db
-      .select()
-      .from(transactions)
-      .where(where)
-      .orderBy(desc(transactions.createdAt));
-    return rows.map((tx) => ({
-      id: tx.id,
-      orderId: tx.orderId ?? null,
-      status: tx.status,
-      amount: Number(tx.amount || 0),
-      transactionRef: tx.transactionRef,
-      providerTxNumber: tx.providerTxNumber ?? null,
-      bankCode: tx.bankCode ?? null,
-      payDate: tx.payDate ?? null,
-    }));
-  }
-
-  async listActiveRefunds(
-    orderIds?: string[],
-  ): Promise<ReconciliationRefund[]> {
-    const conditions = [inArray(refunds.status, ["PENDING", "COMPLETED"])];
-    if (orderIds) conditions.push(inArray(refunds.orderId, orderIds));
-    const rows = await db
-      .select({ orderId: refunds.orderId, amount: refunds.amount })
-      .from(refunds)
-      .where(and(...conditions));
-    return rows.map((r) => ({
-      orderId: r.orderId,
-      amount: Number(r.amount || 0),
-    }));
+  async listCaseItems(
+    eventId: string,
+    caseId: string,
+    page: number,
+    limit: number,
+  ) {
+    const [investigation] = await db
+      .select({ id: reconciliationCases.id })
+      .from(reconciliationCases)
+      .where(
+        and(
+          eq(reconciliationCases.id, caseId),
+          eq(reconciliationCases.eventId, eventId),
+        ),
+      );
+    if (!investigation) return null;
+    const items = await db.execute<{ item: ReconciliationItem }>(sql`
+      SELECT item
+      FROM reconciliation_cases
+      CROSS JOIN LATERAL jsonb_array_elements(discrepancies) WITH ORDINALITY AS evidence(item, position)
+      WHERE event_id = ${eventId} AND id = ${caseId}
+      ORDER BY position LIMIT ${limit + 1} OFFSET ${(page - 1) * limit}
+    `);
+    return items.map(({ item }) => item);
   }
 }

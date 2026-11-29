@@ -107,6 +107,13 @@ function violations(): string[] {
         target.startsWith(path.join(SRC, "database")) ||
         target.startsWith(path.join(SRC, "config"));
 
+      // Giám sát vận hành (Sentry, log cảnh báo) là hạ tầng dùng chung.
+      if (
+        target.startsWith(path.join(SRC, "monitoring")) &&
+        (f.layer === "infrastructure" || f.layer === "interface")
+      )
+        continue;
+
       if (!inContexts) {
         if (
           toDatabaseOrConfig &&

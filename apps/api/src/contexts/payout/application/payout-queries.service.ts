@@ -8,6 +8,11 @@ import type { PayoutQueryPort } from "../domain/payout.ports";
 export class PayoutQueries {
   constructor(private readonly query: PayoutQueryPort) {}
 
+  /** Token còn hạn không đủ: tài khoản Admin phải còn hoạt động. */
+  isActiveAdmin(userId: string) {
+    return this.query.isActiveAdmin(userId);
+  }
+
   getAdminPayouts(filter: PayoutFilterQueryDto) {
     return this.query.listForAdmin(
       filter,

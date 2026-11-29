@@ -22,39 +22,57 @@ test("W06 FE1: kiểm duyệt, đình chỉ, khôi phục và quyết toán qua 
   const headers = { Authorization: `Bearer ${organizer.accessToken}` };
   const date = (days: number) =>
     new Date(Date.now() + days * 86400000).toISOString();
-  const suffix = randomUUID();
-  const title = `Sự kiện kiểm thử W06 ${suffix}`;
-  const { id } = await readData<{ id: string }>(
-    await request.post(`${api}/organizer/events`, {
-      headers,
-      data: {
-        title,
-        slug: `w06-${suffix}`,
-        description: "Dữ liệu kiểm thử quy trình quản trị W06.",
-        category: "CONCERT",
-        bannerUrl: new URL("/images/events/vn/anh-trai.jpg", baseURL).href,
-        venueName: "Địa điểm kiểm thử",
-        venueAddress: "Địa chỉ kiểm thử",
-        city: "Hà Nội",
-        startTime: date(10),
-        endTime: date(11),
-        gateOpeningTime: date(9),
-        ticketTypes: [
-          {
-            name: "GA",
-            price: 100000,
-            capacity: 10,
-            isSeated: false,
-            saleStartTime: date(-1),
-            saleEndTime: date(10),
-          },
-        ],
-      },
+  const createEvent = async (name: string, startsInDays: number) => {
+    const suffix = randomUUID();
+    const title = `${name} ${suffix}`;
+    const at = (days: number) => date(startsInDays + days);
+    const { id } = await readData<{ id: string }>(
+      await request.post(`${api}/organizer/events`, {
+        headers,
+        data: {
+          title,
+          slug: `w06-${suffix}`,
+          description: "Dữ liệu kiểm thử quy trình quản trị W06.",
+          category: "CONCERT",
+          bannerUrl: new URL("/images/events/vn/anh-trai.jpg", baseURL).href,
+          venueName: "Địa điểm kiểm thử",
+          venueAddress: "Địa chỉ kiểm thử",
+          city: "Hà Nội",
+          startTime: at(0),
+          endTime: at(1),
+          gateOpeningTime: at(-1),
+          ticketTypes: [
+            {
+              name: "GA",
+              price: 100000,
+              capacity: 10,
+              isSeated: false,
+              saleStartTime: at(-11),
+              saleEndTime: at(0),
+            },
+          ],
+        },
+      }),
+      201,
+    );
+    await readData(
+      await request.post(`${api}/organizer/events/${id}/submit`, { headers }),
+    );
+    return { id, title };
+  };
+  const { id, title } = await createEvent("Sự kiện kiểm thử W06", 10);
+  // Sự kiện đã qua giờ kết thúc để chốt và quyết toán ngay qua API.
+  const closed = await createEvent("Sự kiện đã diễn ra W06", -3);
+  const admin = await readData<{ accessToken: string }>(
+    await request.post(`${api}/auth/login`, {
+      data: { email: "admin@tickethub.vn", password },
     }),
-    201,
   );
+  const adminHeaders = { Authorization: `Bearer ${admin.accessToken}` };
   await readData(
-    await request.post(`${api}/organizer/events/${id}/submit`, { headers }),
+    await request.post(`${api}/admin/events/${closed.id}/approve`, {
+      headers: adminHeaders,
+    }),
   );
   expect(
     (
@@ -121,27 +139,42 @@ test("W06 FE1: kiểm duyệt, đình chỉ, khôi phục và quyết toán qua 
   await page.getByRole("textbox", { name: "Mã sự kiện (UUID)" }).fill(id);
   await page.getByRole("button", { name: "Áp dụng" }).click();
   await expect(page.getByText("Không có giao dịch phù hợp.")).toBeVisible();
+  await readData(
+    await request.post(`${api}/admin/events/${closed.id}/end`, {
+      headers: adminHeaders,
+    }),
+  );
   await page.getByRole("link", { name: "Chi trả", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Mã sự kiện cần quyết toán" })
-    .fill(id);
+    .fill(closed.id);
   await page.getByRole("button", { name: "Tạo lệnh quyết toán" }).click();
   const payout = page
     .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: title }) });
-  await expect(payout.getByText("Chờ phê duyệt")).toBeVisible();
-
-  await payout.getByRole("button", { name: "Tạm giữ" }).click();
-  await page.getByLabel("Lý do tạm giữ").fill("Chờ xác minh số liệu");
-  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    .filter({ has: page.getByRole("heading", { name: closed.title }) });
+  // Chưa nhập báo cáo VNPay nên lệnh bị giữ. Luồng duyệt sau đối soát được
+  // kiểm ở test tích hợp API vì việc nhập báo cáo chỉ chạy bằng dòng lệnh.
   await expect(payout.getByText("Đang tạm giữ")).toBeVisible();
   await payout.getByRole("button", { name: "Tính lại" }).click();
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(payout.getByText("Đang tạm giữ")).toBeVisible();
 
-  await payout.getByRole("button", { name: "Phê duyệt chi trả" }).click();
-  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
-  await expect(payout.getByText("Đã chi trả", { exact: true })).toBeVisible();
-  await expect(payout.getByRole("button", { name: "Tính lại" })).toHaveCount(0);
+  const listing = await readData<{ items: { id: string }[] }>(
+    await request.get(`${api}/admin/payouts?eventId=${closed.id}`, {
+      headers: adminHeaders,
+    }),
+  );
+  expect(listing.items).toHaveLength(1);
+  const payoutUrl = `${api}/admin/payouts/${listing.items[0]!.id}`;
+  const attempts = [
+    await request.post(`${payoutUrl}/approve`, { headers: adminHeaders }),
+    await request.post(`${payoutUrl}/release`, {
+      headers: adminHeaders,
+      data: { reason: "Thử gỡ giữ khi chưa đối soát" },
+    }),
+  ];
+  expect(attempts.map((response) => response.status())).toEqual([409, 409]);
+  await page.reload();
+  await expect(payout.getByText("Đang tạm giữ")).toBeVisible();
 });

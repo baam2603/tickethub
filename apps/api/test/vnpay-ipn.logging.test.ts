@@ -1,6 +1,5 @@
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
-import { Logger } from "@nestjs/common";
 import { VnpayIpnController } from "../src/contexts/payment/interface/vnpay-ipn.controller";
 import type { ProcessVnpayIpnUseCase } from "../src/contexts/payment/application/process-vnpay-ipn.use-case";
 
@@ -10,13 +9,13 @@ async function logged(
   level: "warn" | "error",
   process_: () => Promise<string>,
 ) {
-  const spy = mock.method(Logger.prototype, level, () => {});
+  const spy = mock.method(console, level, () => {});
   const before = process.env.ENABLE_VNPAY_IPN_PROCESSING;
   process.env.ENABLE_VNPAY_IPN_PROCESSING = "true";
   try {
     await new VnpayIpnController({
       process: process_,
-    } as unknown as ProcessVnpayIpnUseCase).receive(query);
+    } as unknown as ProcessVnpayIpnUseCase).receive(query, "127.0.0.1");
     return spy.mock.calls.map((call) => String(call.arguments[0])).join("\n");
   } finally {
     process.env.ENABLE_VNPAY_IPN_PROCESSING = before;

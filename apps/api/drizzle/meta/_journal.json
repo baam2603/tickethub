@@ -57,6 +57,13 @@
       "when": 1795915353724,
       "tag": "0007_w05_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795917193435,
+      "tag": "0008_w06_settlement",
+      "breakpoints": true
     }
   ]
 }
