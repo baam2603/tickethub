@@ -52,20 +52,6 @@ export class ReportsController {
       ),
     };
   }
-  @Get(":eventId/reports/buyers") async buyers(
-    @CurrentUser() u: AuthenticatedUser,
-    @Param("eventId", new ParseUUIDPipe()) id: string,
-    @Query() query: unknown,
-  ) {
-    const filter = parseInput(ReportListSchema, query);
-    return {
-      success: true,
-      ...paginated(
-        await this.service.breakdown(u.userId, id, filter, "buyers"),
-        filter,
-      ),
-    };
-  }
   @Get(":eventId/reports/vouchers") async vouchers(
     @CurrentUser() u: AuthenticatedUser,
     @Param("eventId", new ParseUUIDPipe()) id: string,
@@ -74,10 +60,7 @@ export class ReportsController {
     const filter = parseInput(ReportListSchema, query);
     return {
       success: true,
-      ...paginated(
-        await this.service.breakdown(u.userId, id, filter, "vouchers"),
-        filter,
-      ),
+      ...paginated(await this.service.vouchers(u.userId, id, filter), filter),
     };
   }
   @Get(":eventId/checkins/summary") async checkinSummary(

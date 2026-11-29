@@ -878,6 +878,8 @@ Hàng đợi xuất báo cáo bền vững trong PostgreSQL; dữ liệu file n�
 
 Migration 0007_w05_operations.sql tạo MV thực tế: mv_event_sales_summary và mv_event_ticket_sales. Migration tổng hợp riêng orders, refunds, tickets trước khi join, tránh nhân doanh thu khi đơn có nhiều vé hoặc nhiều refund. Worker refresh hai MV bằng CONCURRENTLY dưới advisory lock để tránh nhiều worker refresh trùng. MV không được ánh xạ thành pgTable vì chỉ đọc qua SQL tĩnh.
 
+Các view báo cáo chỉ tính đơn có `paid_at` và không lưu thông tin định danh người mua (họ tên, email, số điện thoại, mã tài khoản). API làm mới view mỗi 5 phút, ngoài worker.
+
 ### Mở rộng report_exports và MV báo cáo (0006)
 
 | Cột            | Kiểu        | Ràng buộc | Ý nghĩa                                                    |

@@ -3,7 +3,9 @@
 ## Quy tắc báo cáo
 
 - `fromDate`, `toDate`: `YYYY-MM-DD`, truyền cả hai hoặc bỏ cả hai, bao gồm trọn hai ngày theo `Asia/Ho_Chi_Minh`.
-- Tiền thu tính theo `paid_at`; dữ liệu PAID/REFUNDED cũ thiếu mốc này dùng `created_at`.
+- Tiền thu và tiền hoàn chỉ tính đơn có `paid_at`; đơn thanh toán muộn không được cấp vé không vào doanh thu.
+- Báo cáo không chứa thông tin định danh người mua.
+- API tự làm mới view mỗi 5 phút và làm mới ngay khi sự kiện chưa có số liệu; worker vẫn cần để tạo tệp xuất và gửi thông báo.
 - Tiền hoàn chỉ tính COMPLETED, theo `processed_at`; dữ liệu cũ thiếu mốc dùng `updated_at`.
 - Vì tiền thu và tiền hoàn theo ngày phát sinh riêng, kỳ chỉ có hoàn tiền có thể có doanh thu sau hoàn âm.
 - Số vé theo nhóm ngày thanh toán và trạng thái hiện tại tại lần refresh, không phải số lượt quét phát sinh trong kỳ.
@@ -33,7 +35,6 @@ Tiền tố: `/api/v1/organizer/events/:eventId`.
 | GET `/reports/exports/:exportId/download`                                                 | Tải có Bearer token; 409 chưa xong, 410 hết hạn, 404 thiếu file                                                           |
 | GET `/checkins/summary`                                                                   | Thống kê trực tiếp toàn sự kiện, từng cổng, timeline giờ trong 24 giờ gần nhất                                            |
 | GET `/checkins?page=1&limit=50`                                                           | Lịch sử, data vẫn là mảng và bổ sung meta                                                                                 |
-| GET `/reports/buyers`                                                                     | Danh sách theo đơn đã thanh toán, tên/email/SĐT; hỗ trợ bộ lọc báo cáo và phân trang                                      |
 | GET `/reports/vouchers`                                                                   | Doanh số, giảm giá, hoàn tiền theo voucher; mã null là nhóm không dùng voucher                                            |
 | GET `/gates?page=2&limit=100`                                                             | Duyệt hết danh sách cổng, không giới hạn tổng ở 100                                                                       |
 | GET `/staff?page=2&limit=100`                                                             | Duyệt hết phân công sự kiện                                                                                               |

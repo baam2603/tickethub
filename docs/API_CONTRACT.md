@@ -1422,10 +1422,7 @@ Không dùng các dòng của một trang lịch sử để tính tổng. active
 Danh sách job của người tạo và đúng sự kiện thuộc quyền, hỗ trợ page/limit; data là mảng, meta page/limit/hasMore.
 Mỗi job có bộ lọc fromDate/toDate/ticketTypeId/voucherCode, trạng thái hiệu lực và link tải khi còn hạn.
 
-#### `GET /api/v1/organizer/events/:eventId/reports/buyers`
-
-Danh sách đơn đã thanh toán với thông tin liên hệ người mua từ MV; hỗ trợ bộ lọc báo cáo và phân trang.
-Không trả passwordHash, token hay thông tin đăng nhập. Chỉ BTC có quyền sự kiện được xem.
+Ban tổ chức không đọc được thông tin định danh người mua: không có API danh sách người mua, view báo cáo không lưu họ tên, email, số điện thoại hay mã tài khoản.
 
 #### `GET /api/v1/organizer/events/:eventId/reports/vouchers`
 

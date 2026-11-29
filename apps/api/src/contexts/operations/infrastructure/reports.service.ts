@@ -3,10 +3,12 @@ import {
   GoneException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type Redis from "ioredis";
+import { env } from "../../../config/env.config";
 import { db } from "../../../database/db";
 import {
   gateCheckinLogs,
@@ -15,15 +17,27 @@ import {
 } from "../../../database/schema";
 import { requireEvent, requireReportEvent } from "./access";
 import type { Page, ReportPeriod } from "../domain/operations.schemas";
-import { readReportBreakdown } from "./report-breakdown";
+import { readVoucherBreakdown } from "./report-breakdown";
 import { readCheckinSummary } from "./checkin-summary";
 import { exportFilePath } from "./export-files";
-import { readReport } from "./report-data";
+import { readReport, refreshReportViews } from "./report-data";
 export const REPORT_REDIS = "REPORT_REDIS";
+const REPORT_REFRESH_MS = 5 * 60_000;
 @Injectable()
 export class ReportsService {
+  private refreshTimer: NodeJS.Timeout | undefined;
   constructor(@Inject(REPORT_REDIS) private readonly redis: Redis) {}
+  // API tự làm mới số liệu; khóa advisory ngăn nhiều tiến trình làm trùng.
+  onModuleInit() {
+    if (env.NODE_ENV === "test") return;
+    this.refreshTimer = setInterval(() => {
+      refreshReportViews().catch((error: unknown) =>
+        new Logger(ReportsService.name).error(String(error)),
+      );
+    }, REPORT_REFRESH_MS).unref();
+  }
   onModuleDestroy() {
+    clearInterval(this.refreshTimer);
     this.redis.disconnect();
   }
   async report(userId: string, eventId: string, period: ReportPeriod = {}) {
@@ -40,7 +54,10 @@ export class ReportsService {
     } catch {
       /* MV van la nguon doc khi Redis loi. */
     }
-    const result = await readReport(eventId, profile.id, period);
+    let result = await readReport(eventId, profile.id, period);
+    // Sự kiện chưa có trong view: làm mới ngay thay vì chờ chu kỳ kế tiếp.
+    if (!result.summary && (await refreshReportViews()))
+      result = await readReport(eventId, profile.id, period);
     try {
       await this.redis.set(key, JSON.stringify(result), "EX", 60);
     } catch {
@@ -48,18 +65,13 @@ export class ReportsService {
     }
     return result;
   }
-  async breakdown(
-    userId: string,
-    eventId: string,
-    filter: Page & ReportPeriod,
-    kind: "buyers" | "vouchers",
-  ) {
+  async vouchers(userId: string, eventId: string, filter: Page & ReportPeriod) {
     const { profile } = await requireReportEvent(
       userId,
       eventId,
       filter.ticketTypeId,
     );
-    return readReportBreakdown(eventId, profile.id, filter, kind);
+    return readVoucherBreakdown(eventId, profile.id, filter);
   }
   async checkinSummary(userId: string, eventId: string) {
     await requireEvent(userId, eventId);

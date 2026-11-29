@@ -48,11 +48,10 @@ export abstract class ReportsService {
     eventId: string,
     period: ReportPeriod,
   ): Promise<unknown>;
-  abstract breakdown(
+  abstract vouchers(
     userId: string,
     eventId: string,
     filter: Page & ReportPeriod,
-    kind: "buyers" | "vouchers",
   ): Promise<unknown[]>;
   abstract checkinSummary(userId: string, eventId: string): Promise<unknown>;
   abstract history(

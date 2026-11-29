@@ -518,6 +518,7 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
     const rejected = results.filter((r) => r.status === 409);
     assert.equal(rejected.length, 19);
     for (const response of rejected) {
+      assert.equal(response.body.statusCode, 409);
       assert.equal(response.body.gateId, gateId);
       assert.equal(typeof response.body.checkedInAt, "string");
     }
@@ -1141,12 +1142,6 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
     const all = await request(`${root}?${filter}`);
     assert.equal(Number(all.body.data.summary.paid_revenue), 200);
     assert.equal(Number(all.body.data.summary.total_refunded_amount), 17.1);
-    const buyers = await request(`${root}/buyers?${filter}&limit=1`);
-    assert.equal(buyers.status, 200, JSON.stringify(buyers.body));
-    assert.equal(buyers.body.data.length, 1);
-    assert.equal(buyers.body.data[0].orderId, first.order.id);
-    assert.equal(Number(buyers.body.data[0].paidRevenue), 200);
-    assert.equal(buyers.body.data[0].passwordHash, undefined);
     const vouchers = await request(`${root}/vouchers?${filter}`);
     assert.equal(vouchers.status, 200, JSON.stringify(vouchers.body));
     assert.equal(vouchers.body.data[0].voucherCode, "SUMMER");
@@ -1154,7 +1149,7 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
     assert.equal(Number(vouchers.body.data[0].discountAmount), 100);
     assert.equal(Number(vouchers.body.data[0].netRevenue), 182.9);
     assert.equal(
-      (await request(`${root}/buyers`, "GET", undefined, otherOrg)).status,
+      (await request(`${root}/vouchers`, "GET", undefined, otherOrg)).status,
       403,
     );
     assert.equal(
@@ -1185,6 +1180,80 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
     assert.match(csv, /"66.67"/);
     assert.match(csv, /"SUMMER"/);
     assert.doesNotMatch(csv, /"133.33"/);
+  });
+  it("Quyền riêng tư: Ban tổ chức không đọc được thông tin người mua", async () => {
+    const target = await makeEvent(orgProfile, "Privacy");
+    await makeTicket("100", "0", 1, target);
+    await refreshReportViews();
+    const root = `/api/v1/organizer/events/${target}/reports`;
+    assert.equal((await fetch(`${base}${root}/buyers`)).status, 404);
+    // View báo cáo không chụp lại dữ liệu định danh người mua.
+    const columns = await db.execute<{ name: string }>(sql`
+      select a.attname as name from pg_attribute a join pg_class c on c.oid = a.attrelid
+      where c.relname like 'mv_event_%' and a.attnum > 0 and not a.attisdropped`);
+    assert.deepEqual(
+      columns
+        .map((c) => c.name)
+        .filter((n) => /buyer|user|email|phone|order_code/.test(n)),
+      [],
+    );
+    const [person] = await db
+      .select({ email: users.email, phone: users.phone })
+      .from(users)
+      .where(eq(users.id, buyer));
+    const seen = JSON.stringify([
+      (await request(root)).body,
+      (await request(`${root}/vouchers`)).body,
+      (await request(`/api/v1/organizer/events/${target}/checkins`)).body,
+    ]);
+    for (const secret of [person!.email, person!.phone!, buyer])
+      assert.equal(seen.includes(secret), false, secret);
+  });
+  it("Đơn thanh toán muộn không cấp vé không tính vào doanh thu", async () => {
+    const target = await makeEvent(orgProfile, "Late refund");
+    const [order] = await db
+      .insert(orders)
+      .values({
+        userId: buyer,
+        eventId: target,
+        orderCode: randomUUID().replaceAll("-", ""),
+        status: "REFUNDED",
+        totalAmount: "500000",
+        finalAmount: "500000",
+        expiresAt: new Date(),
+      })
+      .returning();
+    orderIds.push(order!.id);
+    await db.insert(refunds).values({
+      orderId: order!.id,
+      amount: "500000",
+      reason: "PAYMENT_EXPIRED",
+      status: "COMPLETED",
+      processedAt: new Date(),
+      idempotencyKey: randomUUID(),
+    });
+    await refreshReportViews();
+    const root = `/api/v1/organizer/events/${target}/reports`;
+    const today = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+    });
+    for (const query of ["", `?fromDate=${today}&toDate=${today}`]) {
+      const { summary } = (await request(root + query)).body.data;
+      for (const field of [
+        "gross_revenue",
+        "paid_revenue",
+        "total_refunded_amount",
+        "net_revenue",
+      ])
+        assert.equal(Number(summary[field]), 0, `${field}${query}`);
+    }
+  });
+  it("Sự kiện mới có báo cáo ngay, không cần worker", async () => {
+    const target = await makeEvent(orgProfile, "No worker");
+    await makeTicket("100", "0", 1, target);
+    const result = await request(`/api/v1/organizer/events/${target}/reports`);
+    assert.equal(result.status, 200);
+    assert.equal(Number(result.body.data.summary?.paid_revenue), 100);
   });
   it("Giam sat dem toan su kien, khong phu thuoc trang lich su hay MV", async () => {
     const root = `/api/v1/organizer/events/${eventId}/checkins`;
