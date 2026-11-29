@@ -8,6 +8,19 @@ import { defineConfig, devices } from "@playwright/test";
 // import path from 'path';
 // dotenv.config({ path: path.resolve(__dirname, '.env') });
 
+// Runner GitHub có database dùng một lần: bật các bộ test đặt vé, thanh toán và
+// QR. Khóa VNPay dưới đây là dữ liệu giả để API tự ký và tự kiểm chữ ký.
+// Chỉ đặt trên GitHub Actions nên máy cá nhân không ghi nhầm vào database dev.
+if (process.env.GITHUB_ACTIONS === "true") {
+  Object.assign(process.env, {
+    W04_E2E_ISOLATED: "true",
+    W04_IPN_TEST: "true",
+    VNPAY_TMN_CODE: "W04LOCALTEST",
+    VNPAY_HASH_SECRET: "w04-local-signature-fixture-only",
+    ENABLE_VNPAY_IPN_PROCESSING: "true",
+  });
+}
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
