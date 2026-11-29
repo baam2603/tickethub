@@ -1099,7 +1099,7 @@ Lấy danh sách các lệnh quyết toán chi trả doanh thu cho Ban tổ ch�
 
 #### `POST /api/v1/admin/payouts/generate`
 
-Tính quyết toán cho sự kiện `ENDED` hoặc `CANCELLED`. Doanh thu lấy từ giao dịch VNPay thành công, khấu trừ các khoản hoàn đã hoàn tất, phí sàn 5% trên doanh thu sau hoàn và phí VNPay 1,5% trên doanh thu gốc. Nếu đối soát chưa hợp lệ hoặc lệnh đã được giữ, trạng thái là `HOLD`.
+Tính quyết toán cho sự kiện `ENDED` hoặc `CANCELLED`. Doanh thu lấy từ giao dịch VNPay thành công, khấu trừ các khoản hoàn đã hoàn tất, phí sàn 5% trên doanh thu sau hoàn và phí VNPay 1,5% trên doanh thu gốc. Đơn thanh toán muộn không được cấp vé (không có `paid_at`) không tính vào doanh thu, khoản hoàn và phí. Nếu đối soát chưa hợp lệ hoặc lệnh đã được giữ, trạng thái là `HOLD`.
 
 - Header: `Authorization: Bearer <adminToken>`
 - Request body: `{ "eventId": "uuid-event" }`
