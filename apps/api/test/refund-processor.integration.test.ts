@@ -1,7 +1,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import {
   OrderStatus,
   OutboxStatus,
@@ -67,6 +67,7 @@ async function createPendingRefund(opts: {
   isPartial?: boolean;
   retryCount?: number;
   createDate?: string;
+  amounts?: number[];
 }) {
   const [user] = await db.select({ id: users.id }).from(users).limit(1);
   const [event] = await db.select({ id: events.id }).from(events).limit(1);
@@ -96,23 +97,26 @@ async function createPendingRefund(opts: {
     rawCallback: { vnp_CreateDate: opts.createDate ?? "20260115103000" },
     idempotencyKey: `rfd-test:${orderId}`,
   });
-  const [refund] = await db
+  const group = await db
     .insert(refunds)
-    .values({
-      orderId,
-      amount: "500000.00",
-      reason: "PAYMENT_EXPIRED",
-      status: RefundStatus.PENDING,
-      idempotencyKey: `rfd-test-refund:${orderId}`,
-    })
+    .values(
+      (opts.amounts ?? [500000]).map((amount, index) => ({
+        orderId,
+        amount: String(amount),
+        reason: "PAYMENT_EXPIRED",
+        status: RefundStatus.PENDING,
+        idempotencyKey: `rfd-test-refund:${orderId}:${index}`,
+      })),
+    )
     .returning();
+  const refundIds = group.map(({ id }) => id);
   const [event_] = await db
     .insert(outbox)
     .values({
       eventType: "REFUND_REQUESTED",
       payload: {
         orderId,
-        refundIds: [refund!.id],
+        refundIds,
         isPartial: opts.isPartial ?? false,
         amount: 500000,
       },
@@ -125,7 +129,7 @@ async function createPendingRefund(opts: {
 
   return {
     orderId,
-    refundId: refund!.id,
+    refundId: refundIds[0]!,
     eventId: event_!.id,
     transactionRef: "RFD" + compact,
   };
@@ -177,8 +181,11 @@ if (!isSafeTestDb) {
   after(async () => {
     await server.close();
     if (createdOrderIds.length) {
-      const ids = [...scopedEventIds];
-      if (ids.length) await db.delete(outbox).where(inArray(outbox.id, ids));
+      await db
+        .delete(outbox)
+        .where(
+          inArray(sql<string>`${outbox.payload}->>'orderId'`, createdOrderIds),
+        );
       await db.delete(refunds).where(inArray(refunds.orderId, createdOrderIds));
       await db
         .delete(transactions)
@@ -191,7 +198,7 @@ if (!isSafeTestDb) {
   test("a successful VNPay refund completes the refund and outbox and moves the order to REFUNDED", async () => {
     server.requests.length = 0;
     server.behavior.responseCode = "00";
-    const f = await createPendingRefund({});
+    const f = await createPendingRefund({ amounts: [166667, 166666, 166667] });
 
     const res = await processor(server.url).run();
     assert.equal(res.completed, 1);
@@ -208,6 +215,14 @@ if (!isSafeTestDb) {
 
     const s = await state(f);
     assert.equal(s.refund.status, RefundStatus.COMPLETED);
+    const completed = await db
+      .select()
+      .from(refunds)
+      .where(eq(refunds.orderId, f.orderId));
+    assert.equal(completed.length, 3);
+    assert.ok(
+      completed.every((refund) => refund.status === RefundStatus.COMPLETED),
+    );
     assert.ok(s.refund.providerRefundRef);
     assert.ok(s.refund.processedAt);
     assert.equal(s.event.status, OutboxStatus.COMPLETED);
@@ -246,6 +261,46 @@ if (!isSafeTestDb) {
     assert.equal(s.event.status, OutboxStatus.FAILED);
     assert.equal(s.order.status, OrderStatus.PAYMENT_EXPIRED_REFUND_PENDING);
     server.behavior.responseCode = "00";
+  });
+
+  test("checks QueryDR after timeout without issuing a second refund", async () => {
+    const f = await createPendingRefund({});
+    const runner = new ProcessRefundRequestsUseCase(
+      new ScopedStore(new Set([f.eventId])),
+      new VnpayRefundGateway({
+        apiUrl: server.url,
+        tmnCode: FAKE_TMN_CODE,
+        hashSecret: FAKE_HASH_SECRET,
+      }),
+      { ipAddress: "127.0.0.1", createBy: "test" },
+      silent,
+      {
+        async queryTransaction() {
+          return {
+            vnp_ResponseCode: "00",
+            vnp_TransactionStatus: "00",
+            vnp_TransactionType: "02",
+            vnp_Amount: "50000000",
+            vnp_TransactionNo: "454545",
+          };
+        },
+      },
+    );
+    const before = server.requests.length;
+    try {
+      server.behavior.dropConnection = true;
+      await runner.run();
+      assert.equal((await state(f)).refund.status, RefundStatus.PROCESSING);
+      await db
+        .update(outbox)
+        .set({ nextRetryAt: new Date(0) })
+        .where(eq(outbox.id, f.eventId));
+      await runner.run();
+      assert.equal((await state(f)).refund.status, RefundStatus.COMPLETED);
+      assert.equal(server.requests.length, before + 1);
+    } finally {
+      server.behavior.dropConnection = false;
+    }
   });
 
   test("an uncertain outcome keeps everything PROCESSING and is never resent", async () => {
@@ -370,5 +425,174 @@ if (!isSafeTestDb) {
       .from(outbox)
       .where(eq(outbox.id, f.eventId));
     assert.equal(event?.status, OutboxStatus.FAILED);
+  });
+
+  /** Truy vấn QueryDR giả: trả đúng giao dịch hoàn với trạng thái cho trước. */
+  function verifier(status: string, amountVnd: number, type = "02") {
+    return new ProcessRefundRequestsUseCase(
+      new ScopedStore(scopedEventIds),
+      new VnpayRefundGateway({
+        apiUrl: server.url,
+        tmnCode: FAKE_TMN_CODE,
+        hashSecret: FAKE_HASH_SECRET,
+      }),
+      { ipAddress: "127.0.0.1", createBy: "tickethub-system" },
+      silent,
+      {
+        queryTransaction: async () => ({
+          vnp_ResponseCode: "00",
+          vnp_TransactionStatus: status,
+          vnp_TransactionType: type,
+          vnp_Amount: String(amountVnd * 100),
+          vnp_TransactionNo: "7654321",
+        }),
+      },
+    );
+  }
+
+  async function makeDue(eventId: string) {
+    await db
+      .update(outbox)
+      .set({ nextRetryAt: new Date(Date.now() - 60_000) })
+      .where(eq(outbox.id, eventId));
+  }
+
+  test("a later partial refund waits for the unresolved one and then completes", async () => {
+    const first = await createPendingRefund({
+      orderStatus: OrderStatus.PAID,
+      isPartial: true,
+      amounts: [100000],
+    });
+    server.behavior = Object.assign(server.behavior, {
+      responseCode: "00",
+      badSignature: true,
+    });
+    await processor(server.url).run();
+    const [row] = await db
+      .insert(refunds)
+      .values({
+        orderId: first.orderId,
+        amount: "100000",
+        reason: "USER",
+        status: RefundStatus.PENDING,
+        idempotencyKey: `rfd-test-refund:${first.orderId}:later`,
+      })
+      .returning();
+    const [event] = await db
+      .insert(outbox)
+      .values({
+        eventType: "REFUND_REQUESTED",
+        payload: {
+          orderId: first.orderId,
+          refundIds: [row!.id],
+          isPartial: true,
+        },
+        nextRetryAt: new Date(Date.now() - 60_000),
+      })
+      .returning();
+    scopedEventIds.add(event!.id);
+    const later = {
+      orderId: first.orderId,
+      refundId: row!.id,
+      eventId: event!.id,
+    };
+    server.behavior.badSignature = false;
+    server.requests.length = 0;
+
+    await processor(server.url).run();
+    const waiting = await state(later);
+    assert.equal(server.requests.length, 0);
+    assert.equal(waiting.event.status, OutboxStatus.PENDING);
+    assert.equal(waiting.refund.status, RefundStatus.PENDING);
+    assert.ok(waiting.event.nextRetryAt.getTime() > Date.now());
+
+    // Đối soát tay xong khoản đầu thì khoản sau được gửi.
+    await db
+      .update(refunds)
+      .set({ status: RefundStatus.COMPLETED })
+      .where(eq(refunds.id, first.refundId));
+    await makeDue(later.eventId);
+    await processor(server.url).run();
+    assert.equal((await state(later)).refund.status, RefundStatus.COMPLETED);
+    assert.equal(server.requests.length, 1);
+  });
+
+  for (const status of ["05", "06"]) {
+    test(`status ${status} keeps the refund waiting and QueryDR completes it later`, async () => {
+      const f = await createPendingRefund({});
+      Object.assign(server.behavior, {
+        responseCode: "00",
+        transactionStatus: status,
+        badSignature: false,
+      });
+      server.requests.length = 0;
+      await verifier(status, 500000).run();
+      const first = await state(f);
+      assert.equal(first.event.status, OutboxStatus.PENDING);
+      assert.equal(first.event.errorMessage, "REFUND_QUERYDR_PENDING");
+      assert.equal(first.refund.status, RefundStatus.PROCESSING);
+      assert.ok(first.event.nextRetryAt.getTime() > Date.now() + 30 * 60_000);
+
+      // Hỏi lại nhiều lần khi ngân hàng còn xử lý không đẩy sang xử lý tay.
+      for (let i = 0; i < 4; i++) {
+        await makeDue(f.eventId);
+        await verifier(status, 500000).run();
+      }
+      assert.equal((await state(f)).event.status, OutboxStatus.PENDING);
+
+      await makeDue(f.eventId);
+      await verifier("00", 500000).run();
+      assert.equal((await state(f)).refund.status, RefundStatus.COMPLETED);
+      assert.equal(server.requests.length, 1);
+      server.behavior.transactionStatus = undefined;
+    });
+  }
+
+  test("status 09 rejects the refund, from the refund call or from QueryDR", async () => {
+    const direct = await createPendingRefund({});
+    Object.assign(server.behavior, {
+      responseCode: "00",
+      transactionStatus: "09",
+      badSignature: false,
+    });
+    await processor(server.url).run();
+    assert.equal((await state(direct)).refund.status, RefundStatus.FAILED);
+
+    const queried = await createPendingRefund({});
+    server.behavior.transactionStatus = "05";
+    await verifier("05", 500000).run();
+    await makeDue(queried.eventId);
+    await verifier("09", 500000).run();
+    assert.equal((await state(queried)).refund.status, RefundStatus.FAILED);
+    server.behavior.transactionStatus = undefined;
+  });
+
+  test("the seven day limit counts from when the refund was sent", async () => {
+    const f = await createPendingRefund({});
+    const eightDaysAgo = new Date(Date.now() - 8 * 86_400_000);
+    // Yêu cầu tạo đã lâu (ví dụ chờ khoản trước) nhưng giờ mới gửi.
+    await db
+      .update(outbox)
+      .set({ createdAt: eightDaysAgo })
+      .where(eq(outbox.id, f.eventId));
+    Object.assign(server.behavior, {
+      responseCode: "00",
+      transactionStatus: "05",
+      badSignature: false,
+    });
+    await verifier("05", 500000).run();
+    assert.equal((await state(f)).event.status, OutboxStatus.PENDING);
+
+    await db
+      .update(refunds)
+      .set({ updatedAt: eightDaysAgo })
+      .where(eq(refunds.id, f.refundId));
+    await makeDue(f.eventId);
+    await verifier("05", 500000).run();
+    const after_ = await state(f);
+    assert.equal(after_.event.status, OutboxStatus.FAILED);
+    assert.equal(after_.event.errorMessage, "REFUND_PENDING_MANUAL_REVIEW");
+    assert.equal(after_.refund.status, RefundStatus.PROCESSING);
+    server.behavior.transactionStatus = undefined;
   });
 }

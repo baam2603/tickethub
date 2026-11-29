@@ -61,22 +61,36 @@ export class VnpayIpnController {
       params[key] = value;
     }
 
+    // Đủ để lần ra giao dịch; chữ ký không bao giờ vào log.
+    const transactionRef = params.vnp_TxnRef ?? null;
     try {
       const decision = await this.ipnService.process(params);
 
-      if (decision === "MANUAL_REVIEW") {
+      if (
+        ["MANUAL_REVIEW", "INVALID_SIGNATURE", "AMOUNT_MISMATCH"].includes(
+          decision,
+        )
+      )
         this.logger.warn(
-          `VNPay transaction needs review: ${params.vnp_TxnRef ?? "unknown"}`,
+          JSON.stringify({
+            event: "vnpay.ipn.review_required",
+            decision,
+            transactionRef,
+          }),
         );
-      }
-
       return toVnpayResponse(decision);
     } catch (error) {
+      const detail =
+        error instanceof Error ? (error.stack ?? error.message) : String(error);
       this.logger.error(
-        "VNPay IPN processing failed",
-        error instanceof Error ? error.stack : String(error),
+        JSON.stringify({
+          event: "vnpay.ipn.processing_failed",
+          transactionRef,
+          error: params.vnp_SecureHash
+            ? detail.replaceAll(params.vnp_SecureHash, "[redacted]")
+            : detail,
+        }),
       );
-
       return {
         RspCode: "99",
         Message: "Unknown error",

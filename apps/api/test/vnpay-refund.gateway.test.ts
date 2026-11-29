@@ -83,6 +83,32 @@ describe("VnpayRefundGateway", () => {
     }
   });
 
+  it("reports a processing refund as pending and a wrong amount as unconfirmed", async () => {
+    for (const [behavior, kind] of [
+      [{ transactionStatus: "05" }, "PENDING"],
+      [{ amount: "100" }, "UNKNOWN"],
+      [{ transactionStatus: "05", amount: "100" }, "UNKNOWN"],
+    ] as const) {
+      server = await startFakeVnpayServer({ ...behavior });
+      assert.equal((await gatewayFor(server.url).refund(request)).kind, kind);
+      await server.close();
+      server = null;
+    }
+  });
+
+  it("treats a missing response code or transaction status as unconfirmed", async () => {
+    for (const behavior of [{ responseCode: "" }, { transactionStatus: "" }]) {
+      server = await startFakeVnpayServer({ ...behavior });
+      assert.equal(
+        (await gatewayFor(server.url).refund(request)).kind,
+        "UNKNOWN",
+        JSON.stringify(behavior),
+      );
+      await server.close();
+      server = null;
+    }
+  });
+
   it("does not trust a response with an invalid signature, even with code 00", async () => {
     server = await startFakeVnpayServer({ badSignature: true });
     const result = await gatewayFor(server.url).refund(request);

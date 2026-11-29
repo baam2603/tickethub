@@ -2,7 +2,9 @@
 
 Tài liệu này là nguồn tham chiếu duy nhất cho ngôn ngữ thiết kế của `apps/web`. Các giá trị bên dưới phản ánh đúng những gì đang chạy trong [`globals.css`](../apps/web/src/app/globals.css) và các component hiện có.
 
-Nguyên tắc chung: nền trắng, viền mảnh, ít đổ bóng, một màu nhấn xanh lục (emerald). Mọi hình ảnh sự kiện là ảnh thật, không dùng minh họa vẽ tay.
+Nguyên tắc chung: mặc định nền trắng, viền mảnh, ít đổ bóng, một màu nhấn chàm (indigo); xanh lục chỉ dùng cho nghĩa thành công. Trang thanh toán là ngoại lệ: nền xám lạnh, thẻ trắng có bóng mềm và thêm màu theo ngữ cảnh. Mọi hình ảnh sự kiện là ảnh thật, không dùng minh họa vẽ tay.
+
+Quy tắc trình bày chung nằm ở [DESIGN_STANDARD.md](DESIGN_STANDARD.md).
 
 ## 1. Màu sắc
 
@@ -10,11 +12,11 @@ Nguyên tắc chung: nền trắng, viền mảnh, ít đổ bóng, một màu n
 
 | Token                  | Giá trị   | Dùng cho                                  |
 | :--------------------- | :-------- | :---------------------------------------- |
-| `--primary`            | `#059669` | Nút chính, liên kết, trạng thái đang chọn |
+| `--primary`            | `#4338ca` | Nút chính, liên kết, trạng thái đang chọn |
 | `--primary-foreground` | `#ffffff` | Chữ trên nền `--primary`                  |
-| `--ring`               | `#10b981` | Vòng focus                                |
-| `--accent`             | `#ecfdf5` | Nền nhấn nhẹ (emerald-50)                 |
-| `--accent-foreground`  | `#065f46` | Chữ trên nền `--accent`                   |
+| `--ring`               | `#6366f1` | Vòng focus                                |
+| `--accent`             | `#eef2ff` | Nền nhấn nhẹ                              |
+| `--accent-foreground`  | `#3730a3` | Chữ trên nền `--accent`                   |
 | `--background`         | `#ffffff` | Nền trang                                 |
 | `--foreground`         | `#141d23` | Chữ chính                                 |
 | `--muted`              | `#f5f7f8` | Nền khu vực phụ                           |
@@ -26,6 +28,34 @@ Nguyên tắc chung: nền trắng, viền mảnh, ít đổ bóng, một màu n
 | `--venue-stage`        | `#334155` | Nền sân khấu trong sơ đồ                  |
 | `--venue-pitch`        | `#4ade80` | Mặt sân bóng trong sơ đồ sân vận động     |
 | `--venue-pitch-stroke` | `#22c55e` | Viền sân bóng trong sơ đồ sân vận động    |
+| `--primary-strong`     | `#3730a3` | Rê chuột trên nút chính                   |
+| `--checkout-page`      | `#e4e9ec` | Nền trang thanh toán                      |
+| `--checkout-border`    | `#c9d2d8` | Đường kẻ chân trang thanh toán            |
+| `--warning`            | `#9a3412` | Chữ đồng hồ và nhãn cảnh báo              |
+| `--warning-soft`       | `#fff7ed` | Nền nhãn cảnh báo                         |
+| `--warning-ring`       | `#ea580c` | Vòng tiến độ khi sắp hết hạn              |
+| `--success`            | `#047857` | Chữ và biểu tượng báo thành công, còn vé  |
+| `--success-soft`       | `#ecfdf5` | Nền thông báo thành công                  |
+| `--success-border`     | `#a7f3d0` | Viền thông báo thành công                 |
+| `--fill`               | `#e1e4e8` | Nền nút phụ trên header và dòng thu gọn   |
+| `--fill-hover`         | `#d0d5db` | Nền nút phụ khi rê chuột                  |
+| `--field`              | `#eceef1` | Nền ô nhập, ô chọn và ô ngày giờ          |
+| `--control-border`     | `#aab4bc` | Viền nút và ô chọn nằm trên nền xám       |
+
+Bóng đổ (khai báo trong `@theme inline`): `--shadow-sheet` cho header, thẻ và thanh thanh toán nổi.
+
+### Màu theo ngữ cảnh ở trang thanh toán
+
+Mỗi màu gắn với một ý nghĩa, không dùng để trang trí.
+
+| Ngữ cảnh           | Màu                                                                    |
+| :----------------- | :--------------------------------------------------------------------- |
+| Hành động chính    | `--primary`, là nút chàm duy nhất trong thẻ                            |
+| Đồng hồ giữ chỗ    | Trung tính; nhóm `--warning` từ 120 giây; `--destructive` dưới 60 giây |
+| Hủy giao dịch      | Nút xám `--fill`; trong hộp thoại xác nhận là chữ `--destructive`      |
+| Thanh trả tiền nổi | Nền `--foreground`, chữ `--background`, nút chính chàm                 |
+
+Viền focus là một nét 2px theo `--ring`, bo theo khung; không ghép viền với bóng đổ.
 
 ### Giá trị thô đang dùng trực tiếp trong JSX
 
@@ -46,13 +76,13 @@ Quy ước cho code mới: dùng class theo token (`text-foreground`, `text-mute
 
 ## 2. Typography
 
-| Mục                | Giá trị                                                 |
-| :----------------- | :------------------------------------------------------ |
-| Font chữ           | Inter (`--font-sans`), có tiếng Việt                    |
-| Font số/mã         | JetBrains Mono (`--font-mono`), dùng cho mã đơn, số ghế |
-| Letter-spacing nền | `-0.005em`                                              |
+| Mục                | Giá trị                                              |
+| :----------------- | :--------------------------------------------------- |
+| Font chữ           | Inter (`--font-sans`), có tiếng Việt                 |
+| Số và mã           | Inter với `tabular-nums` cho đồng hồ, số ghế, mã đơn |
+| Letter-spacing nền | `-0.005em`                                           |
 
-Thang cỡ chữ đang dùng:
+Trang và thành phần đã đưa về [chuẩn giao diện](DESIGN_STANDARD.md) chỉ dùng 28, 17, 15 và 13px với hai độ đậm. Bảng dưới còn áp dụng cho các trang chưa làm mới:
 
 | Cỡ             | Vai trò                         |
 | :------------- | :------------------------------ |
@@ -101,15 +131,25 @@ Token Tailwind tương ứng: `--radius-sm` 6px, `--radius-md` 8px, `--radius-lg
 
 ### Nút lọc
 
-Cao `36px`, bo `8px`. Mặc định: viền `--border`, nền trắng. Đang chọn: viền `1.5px` `--primary`, nền `emerald-50/50`, chữ `--primary`, đậm hơn.
+Cao `36px`, bo `8px`. Mặc định: viền `--border`, nền trắng. Đang chọn: viền `1.5px` `--primary`, nền `accent/50`, chữ `--primary`, đậm hơn.
 
-### Nút chính
+### Thành phần chung
 
-Component `Button` mặc định dùng `bg-primary`, hover giảm độ đậm còn 80%. Nút tự dựng ngoài `Button` (logo, nút định vị) dùng `bg-primary` và hover `emerald-700`; nên thống nhất về một kiểu khi có thời gian.
+| Thành phần                                         | Quy cách                                                                                                                                            |
+| :------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`                                           | Viên thuốc, 15px đậm, cao 44px (`lg` 48px). Chính: `--primary`, rê chuột `--primary-strong`. Phụ và viền: `--fill`. Nguy hiểm: chữ `--destructive`. |
+| `Input`, nút mở danh sách chọn, ngày, giờ          | Viên thuốc cao 48px, nền `--field`, không viền; focus viền `--primary` 2px, lỗi viền `--destructive` 2px.                                           |
+| `Button variant="surface"`, `CustomSelect surface` | Cho điều khiển nằm thẳng trên nền xám: nền trắng, viền `--control-border`, bóng nhẹ, cao 44px hoặc 48px.                                            |
+| Danh sách mở ra của ô chọn                         | Bo 24px, mỗi mục cao 44px, chữ 15px; mục đang chọn đậm và có dấu kiểm.                                                                              |
+| `Card`                                             | Bo 24px, không viền, bóng `--shadow-sheet`.                                                                                                         |
+| `Dialog`                                           | Bo 24px, nút đóng tròn 44px, tắt hiệu ứng khi giảm chuyển động.                                                                                     |
+| `Badge`                                            | Viên thuốc 13px đậm: `success`, `warning`, `destructive`, `neutral`.                                                                                |
+
+Nền `--field` chênh với nền trắng khoảng 1.15:1, thấp hơn mức 3:1 cho đường bao điều khiển; đây là lựa chọn thiết kế đã duyệt.
 
 ### Trạng thái focus
 
-Vòng `--ring` (`#10b981`) bán trong suốt, áp dụng qua `outline-ring/50` và `focus-visible:ring`.
+Vòng `--ring` (`#6366f1`) bán trong suốt, áp dụng qua `outline-ring/50` và `focus-visible:ring`.
 
 ## 6. Trạng thái và Sơ đồ ghế (SeatMap)
 

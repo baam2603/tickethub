@@ -5,6 +5,7 @@ import type {
   RefundGatewayResult,
 } from "../domain/refund-gateway";
 import { formatVnpayDate } from "../domain/vnpay-date";
+import { refundProgress } from "../domain/refund-processing";
 
 const VNPAY_VERSION = "2.1.0";
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -95,6 +96,12 @@ export function refundResponseSignData(r: Record<string, unknown>): string {
     .join("|");
 }
 
+/** Mã hai chữ số của VNPay; trường vắng mặt giữ rỗng, không thành "00". */
+function twoDigits(value: unknown): string {
+  const text = String(value ?? "");
+  return text && text.padStart(2, "0");
+}
+
 export class VnpayRefundGateway implements RefundGateway {
   constructor(
     private readonly config: VnpayRefundConfig,
@@ -143,6 +150,7 @@ export class VnpayRefundGateway implements RefundGateway {
     try {
       response = await this.fetchImpl(this.config.apiUrl, {
         method: "POST",
+        redirect: "error",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -177,17 +185,39 @@ export class VnpayRefundGateway implements RefundGateway {
         reason: "Response signature is missing or invalid",
       };
     }
-    if (payload.vnp_TxnRef !== request.transactionRef) {
+    if (
+      payload.vnp_TxnRef !== request.transactionRef ||
+      payload.vnp_TmnCode !== this.config.tmnCode ||
+      payload.vnp_Command !== "refund"
+    ) {
       return {
         kind: "UNKNOWN",
         reason: "Response does not match the requested transaction",
       };
     }
 
-    const code = String(payload.vnp_ResponseCode ?? "");
+    const code = twoDigits(payload.vnp_ResponseCode);
     if (code === "00") {
-      const ref = String(payload.vnp_TransactionNo ?? request.requestId);
-      return { kind: "SUCCESS", providerRefundRef: ref };
+      const ref = String(payload.vnp_TransactionNo ?? "");
+      const progress = refundProgress(twoDigits(payload.vnp_TransactionStatus));
+      const matches =
+        twoDigits(payload.vnp_TransactionType) === request.transactionType &&
+        String(payload.vnp_Amount) === amount &&
+        (request.transactionType !== "03" ||
+          payload.vnp_OrderInfo === request.orderInfo);
+      if (matches && progress === "PENDING") return { kind: "PENDING" };
+      if (matches && progress === "REJECTED")
+        return {
+          kind: "REJECTED",
+          code: "09",
+          message: String(payload.vnp_Message ?? ""),
+        };
+      if (matches && progress === "DONE" && /^\d{1,15}$/.test(ref))
+        return { kind: "SUCCESS", providerRefundRef: ref };
+      return {
+        kind: "UNKNOWN",
+        reason: "Refund confirmation is incomplete or inconsistent",
+      };
     }
     if (DEFINITIVE_REJECTION_CODES.has(code)) {
       return {

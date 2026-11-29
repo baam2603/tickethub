@@ -1,272 +1,249 @@
-import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import {
-  CalendarDays,
-  Clock,
-  MapPin,
-  Building2,
-  ShieldCheck,
-  Timer,
-  Ticket,
-  ArrowLeft,
-} from "lucide-react";
-import { getEventById } from "../api/event-catalog";
-import { getEventListings } from "../data/event-listings";
+import { ChevronDown } from "lucide-react";
+import type { PublicEvent } from "@tickethub/shared";
+import { EventPoster } from "./event-poster";
 import { formatVnd } from "@/shared/lib/format";
-import { type EventItem } from "../domain/event.types";
+import { cn } from "@/shared/lib/utils";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import {
+  availabilityLabel,
+  formatEventDateTime,
+  remainingTickets,
+  saleState,
+  type AvailabilityLabel,
+  type SaleState,
+} from "../domain/event-format";
 
-const CATEGORY_LABEL: Record<string, string> = {
-  CONCERT: "Ca nhạc",
-  SPORT: "Thể thao",
-  THEATER: "Sân khấu",
+const AVAILABILITY_TONE: Record<
+  AvailabilityLabel,
+  "success" | "warning" | "neutral"
+> = { "Còn vé": "success", "Sắp hết": "warning", "Hết vé": "neutral" };
+
+const SALE: Record<SaleState, { button: string; note: string }> = {
+  open: {
+    button: "Mua vé ngay",
+    note: "Giữ chỗ 5 phút khi thanh toán. Vé chính thức từ Ban tổ chức.",
+  },
+  sold_out: { button: "Đã hết vé", note: "Hãy xem các sự kiện khác." },
+  unannounced: {
+    button: "Chưa mở bán",
+    note: "Hạng vé sẽ được công bố sau.",
+  },
 };
 
-type ZoneSummary = {
-  name: string;
-  minPrice: number;
-  available: number;
-  standing: boolean;
-};
+const CARD = "rounded-3xl bg-background p-6 shadow-sheet";
+const HEADING = "text-[17px] font-semibold";
 
-function summarizeZones(event: EventItem): ZoneSummary[] {
-  const byZone = new Map<string, ZoneSummary>();
-  for (const l of getEventListings(event)) {
-    const cur = byZone.get(l.zoneName);
-    if (!cur) {
-      byZone.set(l.zoneName, {
-        name: l.zoneName,
-        minPrice: l.price,
-        available: l.availableTickets,
-        standing: Boolean(l.isStanding),
-      });
-    } else {
-      cur.minPrice = Math.min(cur.minPrice, l.price);
-      cur.available += l.availableTickets;
-    }
+// Chừa chỗ cho thanh mua vé khi trình duyệt cuộn tới phần tử đang trỏ.
+const ABOVE_BUY_BAR = "max-lg:scroll-mb-28";
+
+const TERMS = [
+  "Mỗi giao dịch mua tối đa 6 vé.",
+  "Chỗ ngồi được hệ thống phân bổ tự động, ưu tiên các ghế liền kề nhau trong cùng một hàng.",
+  "Chỗ được giữ trong 5 phút kể từ khi bạn bắt đầu thanh toán. Hết thời gian, chỗ sẽ được trả lại cho người khác.",
+  "Vé điện tử dùng mã QR đổi mỗi 30 giây, không dùng ảnh chụp màn hình hoặc bản in.",
+  "Chính sách hủy và hoàn vé do Ban tổ chức quy định cho từng sự kiện. Sự kiện bị hủy sẽ được hoàn tiền đầy đủ.",
+];
+
+/** Nút đặt vé: chỉ là liên kết khi còn mua được. */
+function BuyControl({
+  state,
+  href,
+  className,
+}: {
+  state: SaleState;
+  href: string;
+  className?: string;
+}) {
+  if (state !== "open") {
+    return (
+      <Button
+        size="lg"
+        variant="secondary"
+        disabled
+        className={cn("disabled:opacity-100", className)}
+      >
+        {SALE[state].button}
+      </Button>
+    );
   }
-  return [...byZone.values()].sort((a, b) => b.minPrice - a.minPrice);
+  return (
+    <Button asChild size="lg" className={className}>
+      <Link href={href}>{SALE.open.button}</Link>
+    </Button>
+  );
 }
 
-function availability(available: number) {
-  if (available <= 0)
-    return { label: "Hết vé", cls: "bg-slate-100 text-slate-600" };
-  if (available <= 10)
-    return { label: "Sắp hết", cls: "bg-amber-50 text-amber-700" };
-  return { label: "Còn vé", cls: "bg-emerald-50 text-emerald-700" };
-}
-
-/** Trang gioi thieu su kien (landing page SEO), render phia may chu. */
-export async function EventDetailPage({ id }: { id: string }) {
-  const event = getEventById(id);
-  if (!event) notFound();
-
-  const zones = summarizeZones(event);
+/** Trang giới thiệu sự kiện (landing page SEO), render phía máy chủ. */
+export function EventDetailPage({ event }: { event: PublicEvent }) {
+  const ticketTypes = [...event.ticketTypes].sort((a, b) => b.price - a.price);
+  const cheapest = ticketTypes.at(-1)?.price;
+  const price = cheapest === undefined ? "Chưa công bố" : formatVnd(cheapest);
+  const state = saleState(ticketTypes);
   const bookingHref = `/events/${event.id}/booking`;
   const mapSrc = `https://maps.google.com/maps?q=${encodeURIComponent(
-    `${event.venue}, ${event.venueAddress}`,
+    `${event.venueName}, ${event.venueAddress}`,
   )}&output=embed`;
 
   return (
-    <article className="pb-10">
-      {/* Hero */}
-      <section className="relative bg-surface-dark text-white overflow-hidden">
-        <Image
-          src={event.image}
-          alt=""
-          fill
-          sizes="320px"
-          className="object-cover opacity-30 blur-sm scale-105"
-        />
-        <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 pt-24 pb-8 sm:pt-28 sm:pb-12">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-white/70 hover:text-white mb-5"
-          >
-            <ArrowLeft className="size-3.5" /> Khám phá sự kiện
-          </Link>
-          <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-center">
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-white/10 shadow-xl">
-              <Image
-                src={event.image}
-                alt={`Poster ${event.title}`}
-                fill
-                fetchPriority="high"
-                loading="eager"
-                sizes="(max-width: 768px) 100vw, 45vw"
-                className="object-cover"
+    <article className="bg-checkout-page pt-22 pb-8">
+      <div className="mx-auto max-w-252 px-4 sm:px-6">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <section className="overflow-hidden rounded-3xl bg-background shadow-sheet">
+              <div className="relative h-50 bg-muted sm:h-90">
+                <EventPoster
+                  event={event}
+                  sizes="(min-width: 1024px) 616px, 100vw"
+                  labeled
+                  eager
+                />
+              </div>
+              <div className="p-6 break-words">
+                <p className="text-[13px] text-muted-foreground">
+                  {event.category}
+                </p>
+                <h1 className="text-[28px] leading-tight font-semibold tracking-tight">
+                  {event.title}
+                </h1>
+                <p className="mt-3 font-semibold">
+                  {formatEventDateTime(event.startTime)}
+                </p>
+                <p className="text-muted-foreground">
+                  Mở cửa {formatEventDateTime(event.gateOpeningTime)}
+                </p>
+                <p className="mt-3 font-semibold">{event.venueName}</p>
+                <p className="text-muted-foreground">
+                  {event.venueAddress}, {event.city}
+                </p>
+                {event.description && (
+                  <p className="mt-4 whitespace-pre-line">
+                    {event.description}
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <section aria-labelledby="tickets" className={CARD}>
+              <h2 id="tickets" className={HEADING}>
+                Hạng vé
+              </h2>
+              <p className="text-[13px] text-muted-foreground">
+                Chọn khu vực và số lượng ở bước đặt vé, hệ thống tự xếp chỗ.
+              </p>
+              <div data-testid="ticket-types" className="mt-2">
+                {ticketTypes.length === 0 && (
+                  <p className="border-t border-border pt-4">
+                    Chưa có hạng vé được công bố.
+                  </p>
+                )}
+                <ul>
+                  {ticketTypes.map((type) => {
+                    const label = availabilityLabel(remainingTickets(type));
+                    return (
+                      <li
+                        key={type.id}
+                        className="flex items-center justify-between gap-4 border-t border-border py-4"
+                      >
+                        <div className="min-w-0 break-words">
+                          <p className="font-semibold">{type.name}</p>
+                          <p className="text-[13px] text-muted-foreground">
+                            {type.isSeated ? "Ghế ngồi" : "Vé đứng"}
+                          </p>
+                          <Badge
+                            variant={AVAILABILITY_TONE[label]}
+                            className="mt-1"
+                          >
+                            {label}
+                          </Badge>
+                        </div>
+                        <p className="shrink-0 font-semibold tabular-nums">
+                          {formatVnd(type.price)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </section>
+
+            <section aria-labelledby="venue" className={CARD}>
+              <h2 id="venue" className={cn(HEADING, "mb-4")}>
+                Địa điểm
+              </h2>
+              <iframe
+                title={`Bản đồ ${event.venueName}`}
+                src={mapSrc}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                className="h-72 w-full rounded-2xl border-0 bg-muted"
               />
-            </div>
-            <div className="space-y-4">
-              <span className="inline-flex h-6 items-center rounded-full bg-white/15 px-3 text-xs font-semibold">
-                {CATEGORY_LABEL[event.category] ?? event.category}
-              </span>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-                {event.title}
-              </h1>
-              <ul className="space-y-2 text-sm text-white/90">
-                <li className="flex items-start gap-2.5">
-                  <CalendarDays className="size-4 mt-0.5 shrink-0" />
-                  <span>{event.fullDateTime}</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <MapPin className="size-4 mt-0.5 shrink-0" />
-                  <span>
-                    {event.venue}, {event.city}
-                  </span>
-                </li>
+            </section>
+
+            <details className={cn(CARD, "group py-4")}>
+              <summary
+                className={cn(
+                  ABOVE_BUY_BAR,
+                  "flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-2xl focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-solid [&::-webkit-details-marker]:hidden",
+                )}
+              >
+                <span className={HEADING}>Điều khoản và lưu ý</span>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-fill">
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                  />
+                </span>
+              </summary>
+              <ul className="mt-2">
+                {TERMS.map((term) => (
+                  <li key={term} className="border-t border-border py-3">
+                    {term}
+                  </li>
+                ))}
               </ul>
-            </div>
+              <Link
+                href="/faq?tab=refund"
+                className={cn(
+                  ABOVE_BUY_BAR,
+                  "inline-flex min-h-11 items-center font-semibold underline underline-offset-4",
+                )}
+              >
+                Xem chính sách hoàn vé
+              </Link>
+            </details>
           </div>
-        </div>
-      </section>
 
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-10 min-w-0">
-          {/* About */}
-          <section aria-labelledby="about">
-            <h2 id="about" className="text-xl font-bold mb-3">
-              Giới thiệu sự kiện
-            </h2>
-            <p className="text-[15px] leading-relaxed text-foreground">
-              {event.description}
+          <aside className={cn(CARD, "sticky top-24 hidden h-fit lg:block")}>
+            <p className="text-[13px] text-muted-foreground">Giá vé từ</p>
+            <p className="mb-4 text-[28px] leading-tight font-semibold tabular-nums">
+              {price}
             </p>
-            <dl className="mt-5 grid sm:grid-cols-3 gap-3 text-sm">
-              <div className="rounded-xl border border-border p-4">
-                <dt className="flex items-center gap-1.5 text-muted-foreground text-xs">
-                  <CalendarDays className="size-3.5" /> Thời gian
-                </dt>
-                <dd className="mt-1 font-semibold">{event.fullDateTime}</dd>
-              </div>
-              <div className="rounded-xl border border-border p-4">
-                <dt className="flex items-center gap-1.5 text-muted-foreground text-xs">
-                  <Clock className="size-3.5" /> Mở cửa
-                </dt>
-                <dd className="mt-1 font-semibold">{event.doorsOpenTime}</dd>
-              </div>
-              <div className="rounded-xl border border-border p-4">
-                <dt className="flex items-center gap-1.5 text-muted-foreground text-xs">
-                  <Building2 className="size-3.5" /> Ban tổ chức
-                </dt>
-                <dd className="mt-1 font-semibold">{event.organizerName}</dd>
-              </div>
-            </dl>
-          </section>
-
-          {/* Ticket classes */}
-          <section aria-labelledby="tickets">
-            <h2 id="tickets" className="text-xl font-bold mb-1">
-              Các hạng vé
-            </h2>
-            <p className="text-sm text-muted-foreground mb-3">
-              Bạn chọn khu vực và số lượng, hệ thống tự động xếp chỗ ngồi cho
-              bạn.
+            <BuyControl state={state} href={bookingHref} className="w-full" />
+            <p className="mt-4 text-center text-[13px] text-muted-foreground">
+              {SALE[state].note}
             </p>
-            <div className="overflow-hidden rounded-xl border border-border divide-y divide-border">
-              {zones.map((z) => {
-                const a = availability(z.available);
-                return (
-                  <div
-                    key={z.name}
-                    className="flex items-center gap-3 px-4 py-3 text-sm"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold truncate">{z.name}</p>
-                      {z.standing && (
-                        <p className="text-xs text-muted-foreground">Vé đứng</p>
-                      )}
-                    </div>
-                    <span
-                      className={`inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium ${a.cls}`}
-                    >
-                      {a.label}
-                    </span>
-                    <p className="w-32 text-right font-bold tabular-nums">
-                      {formatVnd(z.minPrice)}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Venue */}
-          <section aria-labelledby="venue">
-            <h2 id="venue" className="text-xl font-bold mb-3">
-              Địa điểm
-            </h2>
-            <p className="font-semibold">{event.venue}</p>
-            <p className="text-sm text-muted-foreground mb-3">
-              {event.venueAddress}
-            </p>
-            <iframe
-              title={`Bản đồ ${event.venue}`}
-              src={mapSrc}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="w-full h-72 rounded-xl border border-border"
-            />
-          </section>
-
-          {/* Terms */}
-          <section aria-labelledby="terms">
-            <h2 id="terms" className="text-xl font-bold mb-3">
-              Điều khoản và lưu ý
-            </h2>
-            <ul className="list-disc pl-5 space-y-1.5 text-sm text-foreground">
-              <li>Mỗi giao dịch mua tối đa 6 vé.</li>
-              <li>
-                Chỗ ngồi được hệ thống phân bổ tự động, ưu tiên các ghế liền kề
-                nhau trong cùng một hàng.
-              </li>
-              <li>
-                Chỗ được giữ trong 5 phút kể từ khi bạn bắt đầu thanh toán. Hết
-                thời gian, chỗ sẽ được trả lại cho người khác.
-              </li>
-              <li>
-                Vé điện tử dùng mã QR đổi mỗi 30 giây, không dùng ảnh chụp màn
-                hình hoặc bản in.
-              </li>
-              <li>
-                Chính sách hủy và hoàn vé do Ban tổ chức quy định cho từng sự
-                kiện. Sự kiện bị hủy sẽ được hoàn tiền đầy đủ.{" "}
-                <Link
-                  href="/faq?tab=refund"
-                  className="text-primary font-semibold hover:underline"
-                >
-                  Xem chính sách hoàn vé
-                </Link>
-                .
-              </li>
-            </ul>
-          </section>
+          </aside>
         </div>
 
-        {/* Sticky buy card */}
-        <aside className="order-first lg:order-none lg:sticky lg:top-24 h-fit rounded-2xl border border-border bg-white p-5 space-y-4 shadow-sm">
-          <div>
-            <p className="text-xs text-muted-foreground">Giá vé từ</p>
-            <p className="text-2xl font-extrabold">
-              {formatVnd(event.minPriceNumber)}
-            </p>
-          </div>
-          <Link
+        {/* Màn hẹp: thanh bám đáy, dừng trước chân trang; mép trùng nội dung thẻ. */}
+        <div
+          data-testid="buy-bar"
+          className="sticky bottom-3 z-20 mx-6 mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-4xl bg-foreground py-2 pr-2 pl-5 shadow-sheet max-[389px]:pl-4 lg:hidden"
+        >
+          <p className="flex flex-col text-[13px] text-background/75">
+            Giá vé từ
+            <strong className="text-[17px] font-semibold whitespace-nowrap text-background tabular-nums max-[389px]:text-[15px]">
+              {price}
+            </strong>
+          </p>
+          <BuyControl
+            state={state}
             href={bookingHref}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-white hover:bg-emerald-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            <Ticket className="size-4" /> Mua vé ngay
-          </Link>
-          <ul className="space-y-2 text-xs text-foreground">
-            <li className="flex items-center gap-2">
-              <ShieldCheck className="size-4 text-primary shrink-0" /> Vé chính
-              thức 100% từ Ban tổ chức
-            </li>
-            <li className="flex items-center gap-2">
-              <Timer className="size-4 text-primary shrink-0" /> Giữ chỗ riêng 5
-              phút khi thanh toán
-            </li>
-          </ul>
-        </aside>
+            className="focus-visible:ring-background disabled:bg-background/20 disabled:text-background ml-auto disabled:opacity-100 max-[389px]:px-4"
+          />
+        </div>
       </div>
     </article>
   );

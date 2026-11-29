@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Desktop màn hình thấp: giảm chiều cao để trang thanh toán vừa 768px. */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 800px));
 
 @theme inline {
   --color-background: var(--background);
@@ -10,11 +12,24 @@
   --font-sans:
     "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --font-heading:
     "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
   --color-ring: var(--ring);
+  --color-primary-strong: var(--primary-strong);
+  --color-checkout-page: var(--checkout-page);
+  --color-checkout-border: var(--checkout-border);
+  --color-fill: var(--fill);
+  --color-fill-hover: var(--fill-hover);
+  --color-field: var(--field);
+  --color-control-border: var(--control-border);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --shadow-sheet:
+    0 1px 2px rgb(16 26 32 / 0.06), 0 16px 40px rgb(16 26 32 / 0.1);
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
@@ -45,22 +60,35 @@
   --card-foreground: #141d23;
   --popover: #ffffff;
   --popover-foreground: #141d23;
-  --primary: #059669;
+  --primary: #4338ca;
   --primary-foreground: #ffffff;
   --secondary: #eff1f2;
   --secondary-foreground: #141d23;
   --muted: #f5f7f8;
   --muted-foreground: #606970;
-  --accent: #ecfdf5;
-  --accent-foreground: #065f46;
+  --accent: #eef2ff;
+  --accent-foreground: #3730a3;
   --destructive: #d51b34;
   --border: #dfe3e5;
   --input: #dfe3e5;
-  --ring: #10b981;
+  --ring: #6366f1;
   --surface-dark: #0c141a;
   --venue-stage: #334155;
   --venue-pitch: #4ade80;
   --venue-pitch-stroke: #22c55e;
+  --primary-strong: #3730a3;
+  --checkout-page: #e4e9ec;
+  --checkout-border: #c9d2d8;
+  --warning: #9a3412;
+  --warning-soft: #fff7ed;
+  --warning-ring: #ea580c;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --success-border: #a7f3d0;
+  --fill: #e1e4e8;
+  --fill-hover: #d0d5db;
+  --field: #eceef1;
+  --control-border: #aab4bc;
   --radius: 12px;
   --auth-stage-offset: 0px;
 }
@@ -118,7 +146,7 @@
 }
 
 .header-search-slide {
-  animation: header-search-slide 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: header-search-slide 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

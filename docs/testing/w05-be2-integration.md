@@ -101,7 +101,7 @@ Nhân viên/BTC không đủ trạng thái hoặc role vẫn bị 403.
 
 ## Chạy báo cáo nền
 
-Chạy `pnpm --filter @tickethub/api db:migrate` để áp dụng `0006_w05_operations.sql`.
+Chạy `pnpm --filter @tickethub/api db:migrate` để áp dụng `0007_w05_operations.sql`.
 API và worker dùng chung `DATABASE_URL` và thư mục `REPORT_EXPORT_DIR` trên volume dùng chung.
 Khởi động worker bằng `pnpm --filter @tickethub/api start:report-worker`. Với image API đã build,
 chạy `node dist/contexts/operations/report.worker.js` làm lệnh khởi động của tiến trình worker riêng.
