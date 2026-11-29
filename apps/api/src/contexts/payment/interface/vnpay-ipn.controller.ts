@@ -61,6 +61,8 @@ export class VnpayIpnController {
       params[key] = value;
     }
 
+    // Đủ để lần ra giao dịch; chữ ký không bao giờ vào log.
+    const transactionRef = params.vnp_TxnRef ?? null;
     try {
       const decision = await this.ipnService.process(params);
 
@@ -70,12 +72,24 @@ export class VnpayIpnController {
         )
       )
         this.logger.warn(
-          JSON.stringify({ event: "vnpay.ipn.review_required", decision }),
+          JSON.stringify({
+            event: "vnpay.ipn.review_required",
+            decision,
+            transactionRef,
+          }),
         );
       return toVnpayResponse(decision);
-    } catch {
+    } catch (error) {
+      const detail =
+        error instanceof Error ? (error.stack ?? error.message) : String(error);
       this.logger.error(
-        JSON.stringify({ event: "vnpay.ipn.processing_failed" }),
+        JSON.stringify({
+          event: "vnpay.ipn.processing_failed",
+          transactionRef,
+          error: params.vnp_SecureHash
+            ? detail.replaceAll(params.vnp_SecureHash, "[redacted]")
+            : detail,
+        }),
       );
       return {
         RspCode: "99",
