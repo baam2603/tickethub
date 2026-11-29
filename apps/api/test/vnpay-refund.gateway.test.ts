@@ -83,13 +83,14 @@ describe("VnpayRefundGateway", () => {
     }
   });
 
-  it("keeps a correctly signed pending or wrong-amount refund unconfirmed", async () => {
-    for (const behavior of [{ transactionStatus: "05" }, { amount: "100" }]) {
-      server = await startFakeVnpayServer(behavior);
-      assert.equal(
-        (await gatewayFor(server.url).refund(request)).kind,
-        "UNKNOWN",
-      );
+  it("reports a processing refund as pending and a wrong amount as unconfirmed", async () => {
+    for (const [behavior, kind] of [
+      [{ transactionStatus: "05" }, "PENDING"],
+      [{ amount: "100" }, "UNKNOWN"],
+      [{ transactionStatus: "05", amount: "100" }, "UNKNOWN"],
+    ] as const) {
+      server = await startFakeVnpayServer({ ...behavior });
+      assert.equal((await gatewayFor(server.url).refund(request)).kind, kind);
       await server.close();
       server = null;
     }
