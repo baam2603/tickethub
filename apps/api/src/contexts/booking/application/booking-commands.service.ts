@@ -290,10 +290,12 @@ export class BookingCommands {
     let chosen: CandidateSeat[];
 
     for (;;) {
+      const excluded = [...draft.heldSeatIdSet, ...unavailable];
       const candidates = await tx.listAvailableSeats(
         eventId,
         item.ticketTypeId,
         now,
+        excluded,
       );
       const available = candidates.filter(
         (s) => !draft.heldSeatIdSet.has(s.id) && !unavailable.has(s.id),

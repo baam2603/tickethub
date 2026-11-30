@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { OutboxStatus, UserStatus } from "@tickethub/shared";
 import { db } from "../../../database/db";
 import { outbox, users } from "../../../database/schema";
@@ -93,7 +93,9 @@ export class DrizzleUserRepository implements UserRepository {
     await db
       .update(users)
       .set({ status: UserStatus.ACTIVE, emailVerifiedAt: at, updatedAt: at })
-      .where(eq(users.id, userId));
+      .where(
+        and(eq(users.id, userId), eq(users.status, UserStatus.PENDING_EMAIL)),
+      );
   }
 
   async recordFailedLogin(

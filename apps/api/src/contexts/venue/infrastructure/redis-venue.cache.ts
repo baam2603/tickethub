@@ -35,7 +35,20 @@ export class RedisVenueCache implements VenueReadCache {
           venueCacheKeys.layouts(venueId),
         );
       }
-      keys.push(...(await this.redis.keys(venueCacheKeys.listPattern)));
+
+      let cursor = "0";
+      do {
+        const [nextCursor, batch] = await this.redis.scan(
+          cursor,
+          "MATCH",
+          venueCacheKeys.listPattern,
+          "COUNT",
+          100,
+        );
+        cursor = nextCursor;
+        if (batch.length > 0) keys.push(...batch);
+      } while (cursor !== "0");
+
       if (keys.length > 0) await this.redis.del(...keys);
     } catch (err) {
       this.logger.warn(`Redis invalidate error: ${(err as Error).message}`);

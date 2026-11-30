@@ -31,6 +31,7 @@ export interface BookingTransaction {
     eventId: string,
     ticketTypeId: string,
     now: Date,
+    excludeIds?: string[],
   ): Promise<CandidateSeat[]>;
   /** Khoa ghe duoc chon bang FOR UPDATE SKIP LOCKED, theo id tang dan. */
   lockAvailableSeatsSkipLocked(

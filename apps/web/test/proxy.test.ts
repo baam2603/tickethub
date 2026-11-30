@@ -111,4 +111,14 @@ describe("Next.js Edge Proxy: Cryptographic JWT Verification", () => {
     assert.equal(await verifyJwt("part1.part2"), null);
     assert.equal(await verifyJwt("part1.part2.part3.part4"), null);
   });
+
+  test("Tu choi token khong co truong exp", async () => {
+    const noExpToken = await createSignedJwt({
+      sub: "user-no-exp",
+      role: "ADMIN",
+    });
+
+    const verified = await verifyJwt(noExpToken);
+    assert.equal(verified, null);
+  });
 });

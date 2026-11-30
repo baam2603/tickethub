@@ -39,21 +39,7 @@ import {
   ReviewOrganizerSchema,
   UserRole,
 } from "@tickethub/shared";
-
-function extractAuditMeta(req: FastifyRequest) {
-  const forwarded = req.headers["x-forwarded-for"];
-  const ipAddress =
-    typeof forwarded === "string"
-      ? forwarded.split(",")[0]?.trim()
-      : req.ip || null;
-
-  const userAgent =
-    typeof req.headers["user-agent"] === "string"
-      ? req.headers["user-agent"].slice(0, 255)
-      : null;
-
-  return { ipAddress, userAgent };
-}
+import { extractAuditMeta } from "../../../shared-kernel/audit-meta";
 
 @Controller("api/v1/admin")
 @UseGuards(JwtAuthGuard, RolesGuard)

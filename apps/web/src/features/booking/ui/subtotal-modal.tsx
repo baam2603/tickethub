@@ -1,7 +1,7 @@
 "use client";
 
 import { X, CheckCircle2, ShieldCheck } from "lucide-react";
-import { formatVnd } from "@/shared/lib/format";
+import { formatVnd } from "@/shared/lib/format-vi";
 import type { TicketListing } from "@/features/event";
 import type { BookingScreen } from "./use-booking-screen";
 

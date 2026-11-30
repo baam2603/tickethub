@@ -17,6 +17,13 @@ describe("VenuesService Unit Tests", () => {
     ) => Promise<string>;
     del: (...keys: string[]) => Promise<number>;
     keys: (pattern: string) => Promise<string[]>;
+    scan: (
+      cursor: string,
+      _matchFlag: string,
+      pattern: string,
+      _countFlag: string,
+      _count: number,
+    ) => Promise<[string, string[]]>;
   };
   let cacheStore: Map<string, string>;
   let repo: InMemoryVenueRepository;
@@ -40,6 +47,17 @@ describe("VenuesService Unit Tests", () => {
       keys: async (pattern: string) => {
         const regex = new RegExp(`^${pattern.replace(/\*/g, ".*")}$`);
         return Array.from(cacheStore.keys()).filter((k) => regex.test(k));
+      },
+      scan: async (
+        _cursor: string,
+        _matchFlag: string,
+        pattern: string,
+      ): Promise<[string, string[]]> => {
+        const regex = new RegExp(`^${pattern.replace(/\*/g, ".*")}$`);
+        return [
+          "0",
+          Array.from(cacheStore.keys()).filter((k) => regex.test(k)),
+        ];
       },
     };
 

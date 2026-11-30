@@ -16,7 +16,10 @@ export interface RefundQueryPort {
     ticketIds: string[],
   ): Promise<RefundableTicket[]>;
   sumRefundedAmount(orderId: string): Promise<number>;
-  findIdempotentResponse(key: string): Promise<RefundExecuteResponse | null>;
+  findIdempotentResponse(
+    key: string,
+    userId: string,
+  ): Promise<RefundExecuteResponse | null>;
 }
 
 export interface NewRefundRecord {

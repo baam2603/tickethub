@@ -38,4 +38,10 @@ export interface TokenService {
   verify<T extends object>(token: string): Promise<T>;
 }
 
+export interface RefreshTokenStore {
+  isRevoked(jti: string): Promise<boolean>;
+  revoke(jti: string, ttlSeconds: number): Promise<void>;
+}
+
 export const ACCESS_TOKEN_TTL_SECONDS = 900;
+export const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;

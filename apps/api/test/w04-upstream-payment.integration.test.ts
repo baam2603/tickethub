@@ -168,7 +168,12 @@ test("W04 upstream: kiểm giá và idempotency, tra cứu chủ đơn, chỉ ch
         method,
         headers: {
           authorization:
-            "Bearer " + (await jwt.signAsync({ sub: userId, role: "BUYER" })),
+            "Bearer " +
+            (await jwt.signAsync({
+              sub: userId,
+              role: "BUYER",
+              tokenType: "access",
+            })),
           ...(key ? { "idempotency-key": key } : {}),
         },
       });

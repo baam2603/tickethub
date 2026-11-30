@@ -2,6 +2,7 @@ import type {
   CheckIdentifierUseCase,
   GetCurrentUserUseCase,
   LoginUseCase,
+  LogoutUseCase,
   RefreshSessionUseCase,
   RegisterUserUseCase,
   VerifyEmailUseCase,
@@ -18,5 +19,6 @@ export interface IdentityUseCases {
   verifyEmail: VerifyEmailUseCase;
   login: LoginUseCase;
   refresh: RefreshSessionUseCase;
+  logout: LogoutUseCase;
   currentUser: GetCurrentUserUseCase;
 }

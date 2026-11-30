@@ -87,6 +87,7 @@ describe("W06 BE2: đối soát VNPay và quyết toán UC11 qua HTTP", () => {
           (await jwt.signAsync({
             sub: options.actor ?? admin,
             role: options.role ?? "ADMIN",
+            tokenType: "access",
           })),
         ...(options.body ? { "content-type": "application/json" } : {}),
       },

@@ -438,6 +438,52 @@ class DrizzleIpnTransaction implements IpnTransaction {
       })
       .where(eq(orders.id, order.id));
 
+    if (order.status === OrderStatus.PENDING) {
+      await this.tx
+        .update(seats)
+        .set({
+          status: SeatStatus.AVAILABLE,
+          holdOrderId: null,
+          holdExpiresAt: null,
+          version: sql`${seats.version} + 1`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(seats.holdOrderId, order.id),
+            eq(seats.status, SeatStatus.HELD),
+          ),
+        );
+
+      const items = await this.tx
+        .select({
+          ticketTypeId: orderItems.ticketTypeId,
+          seatId: orderItems.seatId,
+        })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, order.id));
+
+      const standingByType = new Map<string, number>();
+      for (const item of items) {
+        if (item.seatId === null) {
+          standingByType.set(
+            item.ticketTypeId,
+            (standingByType.get(item.ticketTypeId) ?? 0) + 1,
+          );
+        }
+      }
+      for (const ticketTypeId of [...standingByType.keys()].sort()) {
+        const qty = standingByType.get(ticketTypeId)!;
+        await this.tx
+          .update(ticketTypes)
+          .set({
+            heldCount: sql`GREATEST(${ticketTypes.heldCount} - ${qty}, 0)`,
+            updatedAt: now,
+          })
+          .where(eq(ticketTypes.id, ticketTypeId));
+      }
+    }
+
     const [refund] = await this.tx
       .insert(refunds)
       .values({

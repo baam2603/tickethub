@@ -7,10 +7,7 @@ import type {
   UserRole,
   UserStatus,
 } from "@tickethub/shared";
-import {
-  fallbackIdentifierResult,
-  simulateIdentifierEdgeCases,
-} from "./identifier-fallback.mock";
+import { AuthNetworkError, AuthRateLimitError } from "./auth-errors";
 import { clearSessionStorage, persistSession } from "./session-store";
 
 export { AuthNetworkError, AuthRateLimitError } from "./auth-errors";
@@ -49,8 +46,6 @@ export const authApi = {
   ): Promise<CheckIdentifierResult> => {
     const identifier = rawIdentifier.trim().toLowerCase();
 
-    await simulateIdentifierEdgeCases(identifier);
-
     try {
       const result = await apiClient<CheckIdentifierResult>(
         "/auth/check-identifier",
@@ -62,11 +57,26 @@ export const authApi = {
       if (result && typeof result.exists === "boolean") {
         return result;
       }
-    } catch {
-      // Fallback below if endpoint or network is unreachable
+      throw new AuthNetworkError(
+        "Phản hồi kiểm tra tài khoản từ máy chủ không hợp lệ.",
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 429) {
+          throw new AuthRateLimitError(
+            /too many requests/i.test(err.message)
+              ? "Thao tác quá nhanh. Vui lòng thử lại sau."
+              : err.message,
+          );
+        }
+        if (err.status === 0 || err.status >= 500) {
+          throw new AuthNetworkError(
+            "Không thể kết nối đến máy chủ. Vui lòng thử lại sau.",
+          );
+        }
+      }
+      throw err;
     }
-
-    return fallbackIdentifierResult(identifier);
   },
 
   login: async (body: LoginRequest): Promise<LoginResponseData> => {
@@ -75,7 +85,7 @@ export const authApi = {
       body: JSON.stringify(body),
     });
     if (result?.accessToken) {
-      setAccessToken(result.accessToken);
+      setAccessToken(result.accessToken, result.expiresIn || 900);
     }
     persistSession(result);
     return result;
@@ -93,14 +103,6 @@ export const authApi = {
   },
 
   register: async (body: RegisterRequest): Promise<RegisterResponseData> => {
-    if (body.email === "duplicate@example.com") {
-      throw new ApiError(
-        409,
-        "CONFLICT",
-        "Email này đã được sử dụng. Vui lòng đăng nhập.",
-      );
-    }
-
     return apiClient<RegisterResponseData>("/auth/register", {
       method: "POST",
       body: JSON.stringify(body),

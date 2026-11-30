@@ -33,7 +33,10 @@ export async function verifyJwt(
   if (parts.length !== 3) return null;
 
   const [headerB64, payloadB64, signatureB64] = parts;
-  const secret = process.env.JWT_SECRET || DEV_JWT_SECRET;
+  const secret =
+    process.env.JWT_SECRET ||
+    (process.env.NODE_ENV === "production" ? "" : DEV_JWT_SECRET);
+  if (!secret) return null;
 
   try {
     const key = await crypto.subtle.importKey(
@@ -60,7 +63,7 @@ export async function verifyJwt(
     );
     const payload = JSON.parse(payloadJson) as VerifiedJwtPayload;
 
-    if (payload.exp && Date.now() >= payload.exp * 1000) {
+    if (typeof payload.exp !== "number" || Date.now() >= payload.exp * 1000) {
       return null;
     }
 

@@ -6,7 +6,9 @@ import {
 import { identityErrors } from "../domain/identity.errors";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  REFRESH_TOKEN_TTL_SECONDS,
   type PasswordHasher,
+  type RefreshTokenStore,
   type TokenService,
   type UserRepository,
 } from "../domain/identity.ports";
@@ -89,7 +91,10 @@ export class VerifyEmailUseCase {
     const user = await this.users.findById(payload.sub);
     if (!user) throw identityErrors.userNotFound();
 
-    if (user.status !== UserStatus.ACTIVE) {
+    if (user.status === UserStatus.LOCKED) {
+      throw identityErrors.accountSuspended();
+    }
+    if (user.status === UserStatus.PENDING_EMAIL) {
       await this.users.activate(user.id, new Date());
     }
     return { status: UserStatus.ACTIVE };
@@ -150,10 +155,11 @@ export class RefreshSessionUseCase {
   constructor(
     private readonly users: UserRepository,
     private readonly tokens: TokenService,
+    private readonly refreshStore?: RefreshTokenStore,
   ) {}
 
   async execute(oldRefreshToken: string) {
-    let payload: { sub: string; tokenType: string };
+    let payload: { sub: string; tokenType: string; jti?: string; exp?: number };
     try {
       payload = await this.tokens.verify(oldRefreshToken);
     } catch {
@@ -161,9 +167,20 @@ export class RefreshSessionUseCase {
     }
     if (payload.tokenType !== "refresh") throw identityErrors.notRefreshToken();
 
+    if (payload.jti && (await this.refreshStore?.isRevoked(payload.jti))) {
+      throw identityErrors.invalidRefreshToken();
+    }
+
     const user = await this.users.findById(payload.sub);
     if (!user || user.status !== UserStatus.ACTIVE) {
       throw identityErrors.userInactive();
+    }
+
+    if (payload.jti && this.refreshStore) {
+      const ttl = payload.exp
+        ? Math.max(1, payload.exp - Math.floor(Date.now() / 1000))
+        : REFRESH_TOKEN_TTL_SECONDS;
+      await this.refreshStore.revoke(payload.jti, ttl);
     }
 
     return {
@@ -171,6 +188,32 @@ export class RefreshSessionUseCase {
       refreshToken: await this.tokens.signRefreshToken(user.id),
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     };
+  }
+}
+
+export class LogoutUseCase {
+  constructor(
+    private readonly tokens: TokenService,
+    private readonly refreshStore?: RefreshTokenStore,
+  ) {}
+
+  async execute(refreshToken?: string): Promise<void> {
+    if (!refreshToken || !this.refreshStore) return;
+    try {
+      const payload = await this.tokens.verify<{
+        tokenType?: string;
+        jti?: string;
+        exp?: number;
+      }>(refreshToken);
+      if (payload.tokenType === "refresh" && payload.jti) {
+        const ttl = payload.exp
+          ? Math.max(1, payload.exp - Math.floor(Date.now() / 1000))
+          : REFRESH_TOKEN_TTL_SECONDS;
+        await this.refreshStore.revoke(payload.jti, ttl);
+      }
+    } catch {
+      // Token da het han hoac khong hop le: bo qua khi dang xuat
+    }
   }
 }
 

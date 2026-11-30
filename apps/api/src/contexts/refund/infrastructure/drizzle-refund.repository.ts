@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import {
   OutboxStatus,
   RefundStatus,
@@ -86,11 +86,16 @@ export class DrizzleRefundQuery implements RefundQueryPort {
     orderId: string,
     ticketIds: string[],
   ): Promise<RefundableTicket[]> {
-    const rows = await db.query.tickets.findMany({
-      where: and(eq(tickets.orderId, orderId), inArray(tickets.id, ticketIds)),
-      with: { ticketType: true, seat: true },
-    });
-    const prices = await snapshotPrices(db, orderId);
+    const [rows, prices] = await Promise.all([
+      db.query.tickets.findMany({
+        where: and(
+          eq(tickets.orderId, orderId),
+          inArray(tickets.id, ticketIds),
+        ),
+        with: { ticketType: true, seat: true },
+      }),
+      snapshotPrices(db, orderId),
+    ]);
     return rows.map((t) => ({
       id: t.id,
       ticketCode: t.ticketCode,
@@ -113,9 +118,14 @@ export class DrizzleRefundQuery implements RefundQueryPort {
 
   async findIdempotentResponse(
     key: string,
+    userId: string,
   ): Promise<RefundExecuteResponse | null> {
     const row = await db.query.idempotencyKeys.findFirst({
-      where: eq(idempotencyKeys.key, key),
+      where: and(
+        eq(idempotencyKeys.key, key),
+        eq(idempotencyKeys.userId, userId),
+        gt(idempotencyKeys.expiresAt, new Date()),
+      ),
     });
     return row?.responseBody
       ? (row.responseBody as RefundExecuteResponse)
@@ -146,16 +156,18 @@ class DrizzleRefundTransaction implements RefundTransaction {
       .for("update");
     if (rows.length === 0) return [];
 
-    const ttRows = await this.tx
-      .select()
-      .from(ticketTypes)
-      .where(
-        inArray(
-          ticketTypes.id,
-          rows.map((t) => t.ticketTypeId),
+    const [ttRows, prices] = await Promise.all([
+      this.tx
+        .select()
+        .from(ticketTypes)
+        .where(
+          inArray(
+            ticketTypes.id,
+            rows.map((t) => t.ticketTypeId),
+          ),
         ),
-      );
-    const prices = await snapshotPrices(this.tx, orderId);
+      snapshotPrices(this.tx, orderId),
+    ]);
     const priceByType = new Map(ttRows.map((tt) => [tt.id, tt.price]));
 
     return rows.map((t) => ({

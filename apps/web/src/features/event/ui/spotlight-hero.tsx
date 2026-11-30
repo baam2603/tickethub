@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { formatVnd } from "@/shared/lib/format";
+import { formatVnd } from "@/shared/lib/format-vi";
 import type { EventCard } from "../domain/event-discovery";
 import { formatEventDateTime } from "../domain/event-format";
 import { EventPoster } from "./event-poster";

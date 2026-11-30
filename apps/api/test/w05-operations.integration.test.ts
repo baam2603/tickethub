@@ -80,7 +80,7 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
     const response = await fetch(base + path, {
       method,
       headers: {
-        authorization: `Bearer ${await jwt.signAsync({ sub: actor, role })}`,
+        authorization: `Bearer ${await jwt.signAsync({ sub: actor, role, tokenType: "access" })}`,
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -772,7 +772,7 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
       );
       const response = await fetch(base + status.body.data.downloadUrl, {
         headers: {
-          authorization: `Bearer ${await jwt.signAsync({ sub: orgId, role: "ORGANIZER" })}`,
+          authorization: `Bearer ${await jwt.signAsync({ sub: orgId, role: "ORGANIZER", tokenType: "access" })}`,
         },
       });
       assert.equal(response.status, 200);
@@ -1044,7 +1044,7 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
       assert.equal(state.body.data.fromDate, "2026-11-10");
       const response = await fetch(base + state.body.data.downloadUrl, {
         headers: {
-          authorization: `Bearer ${await jwt.signAsync({ sub: orgId, role: "ORGANIZER" })}`,
+          authorization: `Bearer ${await jwt.signAsync({ sub: orgId, role: "ORGANIZER", tokenType: "access" })}`,
         },
       });
       assert.equal(response.status, 200);
@@ -1175,7 +1175,7 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
     assert.equal(state.body.data.ticketTypeId, typeB);
     const response = await fetch(base + state.body.data.downloadUrl, {
       headers: {
-        authorization: `Bearer ${await jwt.signAsync({ sub: orgId, role: "ORGANIZER" })}`,
+        authorization: `Bearer ${await jwt.signAsync({ sub: orgId, role: "ORGANIZER", tokenType: "access" })}`,
       },
     });
     assert.equal(response.status, 200);
@@ -1328,7 +1328,7 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
     );
     const response = await fetch(base + state.body.data.downloadUrl, {
       headers: {
-        authorization: `Bearer ${await jwt.signAsync({ sub: orgId, role: "ORGANIZER" })}`,
+        authorization: `Bearer ${await jwt.signAsync({ sub: orgId, role: "ORGANIZER", tokenType: "access" })}`,
       },
     });
     assert.equal(response.status, 200);

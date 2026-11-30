@@ -129,13 +129,13 @@ export class AuthController {
       this.identity.login.execute(parseResult.data),
     );
 
-    // Gán cookie HttpOnly cho Refresh Token
+    // Gán cookie HttpOnly cho Refresh Token (maxAge tinh bang giay theo RFC 6265)
     res.setCookie("refreshToken", result.refreshToken, {
       path: "/",
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
+      maxAge: 7 * 24 * 60 * 60, // 7 ngày
     });
 
     return {
@@ -178,7 +178,7 @@ export class AuthController {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: 7 * 24 * 60 * 60,
     });
 
     return {
@@ -192,7 +192,12 @@ export class AuthController {
 
   @Post("logout")
   @HttpCode(HttpStatus.OK)
-  async logout(@Res({ passthrough: true }) res: FastifyReply) {
+  async logout(
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ) {
+    const tokenFromCookie = req.cookies?.refreshToken;
+    await this.identity.logout.execute(tokenFromCookie);
     res.clearCookie("refreshToken", { path: "/" });
     return {
       success: true,

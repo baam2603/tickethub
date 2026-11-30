@@ -35,6 +35,8 @@ describe("VNPay production policy", () => {
 
     const configured = {
       ...production,
+      DATABASE_URL: "postgresql://prod:strong_pass@db.internal:5432/tickethub",
+      ED25519_PRIVATE_KEY: "non-default-production-ed25519-test-key-value",
       VNPAY_TMN_CODE: "MERCHANT1",
       VNPAY_HASH_SECRET: "non-production-test-value",
       VNPAY_URL: "https://checkout.example.com/pay",

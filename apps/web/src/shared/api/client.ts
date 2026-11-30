@@ -5,8 +5,26 @@ const API_BASE_URL =
 let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 
-export function setAccessToken(token: string | null): void {
+function syncAccessCookie(token: string | null, maxAgeSeconds = 900): void {
+  if (typeof document === "undefined") return;
+  const secure =
+    typeof window !== "undefined" && window.location.protocol === "https:"
+      ? "; Secure"
+      : "";
+  if (token) {
+    document.cookie = `accessToken=${encodeURIComponent(token)}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax${secure}`;
+  } else {
+    document.cookie = `accessToken=; path=/; max-age=0; SameSite=Lax${secure}`;
+    document.cookie = `access_token=; path=/; max-age=0; SameSite=Lax${secure}`;
+  }
+}
+
+export function setAccessToken(
+  token: string | null,
+  maxAgeSeconds = 900,
+): void {
   inMemoryAccessToken = token;
+  syncAccessCookie(token, maxAgeSeconds);
 }
 
 export function getAccessToken(): string | null {

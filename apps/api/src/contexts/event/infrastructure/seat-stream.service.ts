@@ -117,16 +117,26 @@ export class SeatStreamService implements OnApplicationShutdown {
         });
       }, 20000);
 
+      let cleaned = false;
+      const onAbort = () => {
+        cleanup();
+      };
+
       const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
         clearInterval(heartbeatInterval);
+        abortSignal?.removeEventListener("abort", onAbort);
         subscription.unsubscribe();
         this.decrementRefCount(channel);
       };
 
       if (abortSignal) {
-        abortSignal.addEventListener("abort", () => {
+        if (abortSignal.aborted) {
           cleanup();
-        });
+        } else {
+          abortSignal.addEventListener("abort", onAbort, { once: true });
+        }
       }
 
       return () => {

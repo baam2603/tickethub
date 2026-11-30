@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import { JwtModule, JwtService } from "@nestjs/jwt";
+import type Redis from "ioredis";
 import { env } from "../../config/env.config";
+import { REDIS_CLIENT } from "../../database/redis.module";
 import { createIdentityUseCases } from "./identity.composition";
 import { IDENTITY_USE_CASES } from "./application/identity-use-cases";
 import { AuthController } from "./interface/auth.controller";
@@ -19,8 +21,9 @@ import { RolesGuard } from "./interface/guards/roles.guard";
   providers: [
     {
       provide: IDENTITY_USE_CASES,
-      useFactory: (jwt: JwtService) => createIdentityUseCases(jwt),
-      inject: [JwtService],
+      useFactory: (jwt: JwtService, redis?: Redis) =>
+        createIdentityUseCases(jwt, { redis: redis ?? null }),
+      inject: [JwtService, { token: REDIS_CLIENT, optional: true }],
     },
     JwtAuthGuard,
     RolesGuard,

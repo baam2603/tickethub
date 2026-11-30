@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, notInArray, or, sql } from "drizzle-orm";
 import { OrderStatus, OutboxStatus, SeatStatus } from "@tickethub/shared";
 import { db } from "../../../database/db";
 import {
@@ -100,26 +100,31 @@ class DrizzleBookingTransaction implements BookingTransaction {
     eventId: string,
     ticketTypeId: string,
     now: Date,
+    excludeIds?: string[],
   ): Promise<CandidateSeat[]> {
+    const conditions = [
+      eq(seats.eventId, eventId),
+      eq(seats.ticketTypeId, ticketTypeId),
+      isTakeable(now),
+    ];
+    if (excludeIds && excludeIds.length > 0) {
+      conditions.push(notInArray(seats.id, excludeIds));
+    }
     return this.tx
       .select(candidateColumns)
       .from(seats)
-      .where(
-        and(
-          eq(seats.eventId, eventId),
-          eq(seats.ticketTypeId, ticketTypeId),
-          isTakeable(now),
-        ),
-      )
-      .orderBy(asc(seats.rowLabel), asc(seats.seatNumber));
+      .where(and(...conditions))
+      .orderBy(asc(seats.rowLabel), asc(seats.seatNumber))
+      .limit(128);
   }
 
-  lockAvailableSeatsSkipLocked(
+  async lockAvailableSeatsSkipLocked(
     eventId: string,
     ids: string[],
     now: Date,
   ): Promise<CandidateSeat[]> {
-    return this.tx
+    await this.tx.execute(sql`SAVEPOINT sp_seat_lock`);
+    const locked = await this.tx
       .select(candidateColumns)
       .from(seats)
       .where(
@@ -131,6 +136,12 @@ class DrizzleBookingTransaction implements BookingTransaction {
       )
       .orderBy(asc(seats.id))
       .for("update", { skipLocked: true });
+
+    if (locked.length < ids.length) {
+      await this.tx.execute(sql`ROLLBACK TO SAVEPOINT sp_seat_lock`);
+    }
+    await this.tx.execute(sql`RELEASE SAVEPOINT sp_seat_lock`);
+    return locked;
   }
 
   async markSeatsHeld(ids: string[], now: Date, expiresAt: Date) {
@@ -258,49 +269,67 @@ class DrizzleBookingTransaction implements BookingTransaction {
       .where(
         and(eq(orders.status, OrderStatus.PENDING), lt(orders.expiresAt, now)),
       )
-      .for("update");
-
-    const expiredSeatEvents = await this.tx
-      .selectDistinct({ eventId: seats.eventId })
-      .from(seats)
-      .where(
-        and(eq(seats.status, SeatStatus.HELD), lt(seats.holdExpiresAt, now)),
-      );
-
-    const affectedEventIds = Array.from(
-      new Set([
-        ...expiredOrders.map((o) => o.eventId),
-        ...expiredSeatEvents.map((s) => s.eventId),
-      ]),
-    );
+      .orderBy(asc(orders.id))
+      .limit(100)
+      .for("update", { skipLocked: true });
 
     const staleHeld = and(
       eq(seats.status, SeatStatus.HELD),
       lt(seats.holdExpiresAt, now),
     );
 
-    // Van don cac ghe HELD qua han du khong co don hang nao het han
-    if (expiredOrders.length === 0) {
+    const expiredOrderIds = expiredOrders.map((o) => o.id);
+    const seatWhere =
+      expiredOrderIds.length > 0
+        ? or(inArray(seats.holdOrderId, expiredOrderIds), staleHeld)
+        : staleHeld;
+
+    const lockedSeats = await this.tx
+      .select({ id: seats.id, eventId: seats.eventId })
+      .from(seats)
+      .where(seatWhere)
+      .orderBy(asc(seats.id))
+      .limit(500)
+      .for("update", { skipLocked: true });
+
+    const affectedEventIds = Array.from(
+      new Set([
+        ...expiredOrders.map((o) => o.eventId),
+        ...lockedSeats.map((s) => s.eventId),
+      ]),
+    );
+
+    const lockedSeatIds = lockedSeats.map((s) => s.id);
+
+    if (expiredOrderIds.length === 0) {
+      if (lockedSeatIds.length === 0) {
+        return {
+          expiredOrdersCount: 0,
+          affectedEventIds,
+          releasedSeatRecords: [],
+        };
+      }
       const releasedSeatRecords = await this.tx
         .update(seats)
         .set(releasedSeatValues(now))
-        .where(staleHeld)
+        .where(inArray(seats.id, lockedSeatIds))
         .returning({ id: seats.id, eventId: seats.eventId });
       return { expiredOrdersCount: 0, affectedEventIds, releasedSeatRecords };
     }
-
-    const expiredOrderIds = expiredOrders.map((o) => o.id);
 
     await this.tx
       .update(orders)
       .set({ status: OrderStatus.EXPIRED, updatedAt: now })
       .where(inArray(orders.id, expiredOrderIds));
 
-    const releasedSeatRecords = await this.tx
-      .update(seats)
-      .set(releasedSeatValues(now))
-      .where(or(inArray(seats.holdOrderId, expiredOrderIds), staleHeld))
-      .returning({ id: seats.id, eventId: seats.eventId });
+    const releasedSeatRecords =
+      lockedSeatIds.length > 0
+        ? await this.tx
+            .update(seats)
+            .set(releasedSeatValues(now))
+            .where(inArray(seats.id, lockedSeatIds))
+            .returning({ id: seats.id, eventId: seats.eventId })
+        : [];
 
     const standingItems = await this.tx
       .select({

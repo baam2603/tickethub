@@ -27,7 +27,13 @@ export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequestSchema>;
 export const SubmitOrganizerProfileSchema = z.object({
   organizationName: z.string().min(2).max(255),
   taxCode: z.string().min(10).max(50),
-  businessLicenseUrl: z.string().url(),
+  businessLicenseUrl: z
+    .string()
+    .url()
+    .refine(
+      (url) => /^https?:\/\//i.test(url),
+      "URL giấy phép phải sử dụng giao thức http hoặc https",
+    ),
   representativeName: z.string().min(2).max(150),
 });
 export type SubmitOrganizerProfile = z.infer<

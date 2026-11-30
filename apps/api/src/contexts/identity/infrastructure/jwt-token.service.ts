@@ -8,7 +8,12 @@ export class JwtTokenService implements TokenService {
 
   signAccessToken(user: { id: string; email: string; role: string }) {
     return this.jwt.signAsync(
-      { sub: user.id, email: user.email, role: user.role },
+      {
+        sub: user.id,
+        email: user.email,
+        role: user.role,
+        tokenType: "access",
+      },
       { secret: env.JWT_SECRET, expiresIn: 900 },
     );
   }

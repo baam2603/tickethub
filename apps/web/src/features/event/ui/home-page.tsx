@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { MapPin, Calendar, ChevronDown, Navigation, X } from "lucide-react";
 import type { PublicEvent } from "@tickethub/shared";
-import { formatVnd } from "@/shared/lib/format";
+import { formatVnd } from "@/shared/lib/format-vi";
 import {
   dateFilterOptions,
   filterEventCards,

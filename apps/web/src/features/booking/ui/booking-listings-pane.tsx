@@ -9,7 +9,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { availabilityLabel } from "@/features/event";
-import { formatVnd } from "@/shared/lib/format";
+import { formatVnd } from "@/shared/lib/format-vi";
 import { listingBlockReason } from "../domain/booking-rules";
 import type { BookingScreen } from "./use-booking-screen";
 
