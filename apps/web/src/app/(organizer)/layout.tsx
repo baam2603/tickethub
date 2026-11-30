@@ -8,7 +8,7 @@ export default function OrganizerLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-muted/30 text-foreground">
+    <div className="min-h-screen flex flex-col bg-muted/30 text-foreground has-[[data-organizer-operations]]:bg-checkout-page">
       {/* Primary Organizer Header */}
       <OrganizerHeader />
 

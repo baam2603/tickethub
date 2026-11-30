@@ -28,6 +28,7 @@ const STANDARD_FILES = [
     (name) => `features/identity/ui/${name}.tsx`,
   ),
   "features/booking/ui/booking-header.tsx",
+  "features/organizer/ui/organizer-header.tsx",
   "features/event/ui/event-detail-page.tsx",
   ...["public-header", "header-search"].map(
     (name) => `features/event/ui/${name}.tsx`,
@@ -40,6 +41,16 @@ const STANDARD_FILES = [
     "refund-dialog",
     "ticket-qr-dialog",
   ].map((name) => `features/booking/ui/${name}.tsx`),
+  ...[
+    "operations-page",
+    "operations-shared",
+    "revenue-dashboard",
+    "staff-management",
+    "gate-monitoring",
+    "report-exports",
+    "report-filter-dialog",
+    "staff-dialogs",
+  ].map((name) => `features/organizer/ui/${name}.tsx`),
 ];
 const LOGO = "shared/ui/logo.tsx";
 

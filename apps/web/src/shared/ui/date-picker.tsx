@@ -71,6 +71,20 @@ export function DatePicker({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Esc đóng lịch dù tiêu điểm đang ở ô hay trong lịch.
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      const container = containerRef.current;
+      if (container?.contains(document.activeElement))
+        container.querySelector("button")?.focus();
+      setIsOpen(false);
+    }
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [isOpen]);
+
   // Format display as dd/mm/yyyy
   const displayValue = useMemo(() => {
     if (!value) return "";
@@ -209,7 +223,7 @@ export function DatePicker({
           role="dialog"
           aria-modal="true"
           aria-label="Lịch chọn ngày"
-          className="absolute left-0 mt-1.5 w-72 rounded-lg border border-border bg-popover text-popover-foreground shadow-xl p-3 z-50 text-xs focus:outline-none"
+          className="absolute left-0 mt-1.5 w-72 max-w-full rounded-lg border border-border bg-popover text-popover-foreground shadow-xl p-3 z-50 text-xs focus:outline-none"
         >
           {/* Calendar Header */}
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
@@ -255,7 +269,7 @@ export function DatePicker({
                   type="button"
                   disabled={isDisabled}
                   onClick={() => handleSelectDay(item.dateString)}
-                  className={`size-8 rounded-md text-xs tabular-nums flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`h-8 w-full rounded-md text-xs tabular-nums flex items-center justify-center transition-colors cursor-pointer ${
                     isSelected
                       ? "bg-primary text-primary-foreground font-bold shadow-2xs"
                       : item.isCurrentMonth
