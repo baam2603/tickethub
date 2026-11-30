@@ -50,13 +50,18 @@ export function StaffManagement({ eventId }: { eventId: string }) {
       setNotice("Đã cập nhật phân công sự kiện.");
       await invalidate();
     },
+    // Lỗi thường do danh sách đã cũ (cổng, nhân viên vừa đổi).
+    onError: invalidate,
   });
   function open(next: "staff" | "gate" | Staff) {
     setNotice("");
     setDialog(next);
   }
   async function done(message: string) {
-    if (dialog === "staff") setPage(1);
+    if (dialog === "staff") {
+      setPage(1);
+      setSearch("");
+    }
     setDialog(null);
     setNotice(message);
     await invalidate();
@@ -117,6 +122,7 @@ export function StaffManagement({ eventId }: { eventId: string }) {
                   <div className="min-w-0 flex-1 basis-48">
                     <button
                       type="button"
+                      aria-haspopup="dialog"
                       onClick={() => open(staff)}
                       className="flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-full text-left font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                     >

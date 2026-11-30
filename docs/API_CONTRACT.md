@@ -1479,7 +1479,7 @@ POST exports nhận cùng bộ lọc và format, lưu bộ lọc bền vững ch
 Tiền hoàn theo ngày COMPLETED, tiền thu theo ngày thanh toán; kỳ có thể có net âm.
 `analytics.fees` trả `FINALIZED` kèm phí và số tiền quyết toán khi báo cáo toàn sự kiện có duy nhất một lệnh `PAID_OUT`. Các báo cáo có lọc và sự kiện chưa có một quyết toán xác định trả `NOT_CONFIGURED` với giá trị null. `net_revenue` là tiền sau hoàn và trước phí.
 API đọc báo cáo, người mua, voucher và tạo export trả 403 `REPORT_ACCESS_DENIED` cho sự kiện ngoài phạm vi. Tra cứu job riêng vẫn che tài nguyên bằng HTTP 404.
-HTTP tối đa 10000 dòng, vượt trả 422 REPORT_TOO_LARGE và hướng sang xuất nền; xuất nền tối đa 100000 dòng,
+GET reports trả tối đa 10000 dòng chi tiết; vượt mức vẫn trả 200 với `summary`, `sales` rỗng và `salesTooLarge: true`. Xuất nền tối đa 100000 dòng,
 vượt trả job FAILED REPORT_TOO_LARGE để tránh xuất thiếu dòng.
 Danh sách staff, cổng, phân công, checkins và exports giữ data dạng mảng, thêm meta page/limit/hasMore.
 Outbox REPORT_EXPORT_COMPLETED được ghi nguyên tử với hoàn tất job; gửi email cần cấu hình riêng, link vào FE có xác thực.

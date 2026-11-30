@@ -1290,7 +1290,7 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
     assert.equal(history.body.data.length, 1);
     assert.equal(history.body.meta.hasMore, true);
   });
-  it("Bao cao vuot 10000 dong tra 422, xuat nen van tao du du lieu", async () => {
+  it("Bao cao vuot 10000 dong van tra so tong, bo chi tiet; xuat nen du du lieu", async () => {
     const target = await makeEvent(orgProfile, "Large report");
     const fixture = await makeTicket("1", "0", 1, target);
     await db.execute(sql`insert into ticket_types(event_id,name,price,capacity,is_seated,sale_start_time,sale_end_time)
@@ -1307,13 +1307,16 @@ describe("W05 BE2: staff, manual checkin, materialized reports va export", () =>
     await refreshReportViews();
     const root = `/api/v1/organizer/events/${target}/reports`;
     const result = await request(root);
-    assert.equal(result.status, 422, JSON.stringify(result.body));
-    assert.equal(result.body.code, "REPORT_TOO_LARGE");
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    assert.equal(result.body.data.salesTooLarge, true);
+    assert.deepEqual(result.body.data.sales, []);
+    assert.equal(Number(result.body.data.summary.total_sold_tickets), 10001);
     const filtered = await request(
       `${root}?ticketTypeId=${fixture.tickets[0]!.ticketTypeId}`,
     );
     assert.equal(filtered.status, 200, JSON.stringify(filtered.body));
     assert.equal(filtered.body.data.sales.length, 1);
+    assert.equal(filtered.body.data.salesTooLarge, false);
     const created = await request(`${root}/exports`, "POST", { format: "csv" });
     assert.equal(created.status, 202);
     await processReportExport(created.body.data.id);

@@ -173,6 +173,7 @@ function ExportDialog({
                   {job.status === "COMPLETED" && (
                     <Button
                       variant="outline"
+                      aria-label={`Tải báo cáo ${job.format.toUpperCase()}, tạo lúc ${formatDateTimeVi(job.createdAt)}`}
                       disabled={download.isPending}
                       onClick={() => download.mutate(job)}
                     >

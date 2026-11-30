@@ -94,7 +94,7 @@ Adapter hiện tại chỉ lấy data nên cần bổ sung cách đọc meta c�
 
 ## Giới hạn và lỗi
 
-HTTP đọc tối đa 10000 dòng hạng vé/ngày, vượt trả 422 `REPORT_TOO_LARGE`, không cắt mất dòng.
+HTTP đọc tối đa 10000 dòng hạng vé/ngày. Vượt mức vẫn trả 200 với `summary`, `sales` rỗng và `salesTooLarge: true`, không cắt dở dòng nào.
 Xuất nền hỗ trợ tối đa 100000 dòng; vượt mức này job FAILED với cùng mã, không retry lỗi kích thước.
 Lỗi tạm thời thử tối đa 3 lần; tối đa 3 job đang chờ/xử lý mỗi người.
 API đọc báo cáo và tạo export trả 403 cho sự kiện ngoài phạm vi theo UC09. API tra cứu job và tài nguyên vận hành giữ mã 404 để che tài nguyên.

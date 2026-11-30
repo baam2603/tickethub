@@ -434,9 +434,11 @@ test("PR49 xuất XLSX nền, khôi phục sau F5, tải bằng Bearer qua endpo
   dialog = await openExports(page);
   await expect(dialog.getByText("Đang tạo tệp", { exact: true })).toBeVisible();
   complete = true;
-  await expect(button(page, "Tải báo cáo")).toBeEnabled({ timeout: 10000 });
+  await expect(page.getByRole("button", { name: /^Tải báo cáo/ })).toBeEnabled({
+    timeout: 10000,
+  });
   const pending = page.waitForEvent("download");
-  await button(page, "Tải báo cáo").click();
+  await page.getByRole("button", { name: /^Tải báo cáo/ }).click();
   const file = await pending;
   expect(file.suggestedFilename()).toBe(`event-report-${jobId}.xlsx`);
   expect((await readFile((await file.path())!)).toString()).toBe(
@@ -647,7 +649,7 @@ test("PR49 job EXPIRED và lỗi 410 không tải tệp giả", async ({ page })
   );
   await page.goto("/organizer/dashboard");
   await openExports(page);
-  await page.getByRole("button", { name: "Tải báo cáo", exact: true }).click();
+  await page.getByRole("button", { name: /^Tải báo cáo/ }).click();
   await expect(
     page.getByText("Tệp báo cáo đã hết hạn. Vui lòng tạo báo cáo mới."),
   ).toBeVisible();
@@ -699,7 +701,7 @@ test("PR49 tải tệp refresh token một lần khi 401", async ({ page }) => {
   await page.goto("/organizer/dashboard");
   await openExports(page);
   const pending = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Tải báo cáo", exact: true }).click();
+  await page.getByRole("button", { name: /^Tải báo cáo/ }).click();
   await pending;
   expect(calls).toBe(2);
   expect(refresh).toBe(1);
@@ -1031,6 +1033,179 @@ test("nhân viên đã khóa vẫn bỏ phân công được", async ({ page }) 
   await expect(page.getByRole("option")).toHaveText(["Bỏ phân công", "Cổng A"]);
   await page.getByRole("option", { name: "Bỏ phân công" }).click();
   await expect.poll(() => changes.map((c) => c.path)).toEqual(["unassign"]);
+});
+async function monitorFixture(
+  page: Page,
+  failure: () => { status: number; body: object } | null,
+) {
+  await page.route(`${base}/${eventId}/checkins**`, async (r) => {
+    const failed = failure();
+    // Giữ phản hồi một lúc để thấy được trạng thái đang tải lại.
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    if (failed) return r.fulfill({ status: failed.status, json: failed.body });
+    const summary = r.request().url().includes("summary");
+    return r.fulfill({
+      json: {
+        success: true,
+        data: summary
+          ? {
+              eventId,
+              generatedAt: stamp,
+              suggestedPollIntervalMs: 5000,
+              summary: {
+                validTickets: 4,
+                checkedInTickets: 2,
+                remainingTickets: 2,
+                successfulAttempts: 2,
+                rejectedAttempts: 0,
+                checkinPercentage: 50,
+              },
+              gates: [
+                {
+                  gateId,
+                  gateName: "Cổng A",
+                  checkedInTickets: 2,
+                  activeAssignedStaff: 1,
+                  successfulAttempts: 2,
+                  rejectedAttempts: 0,
+                  lastScanAt: stamp,
+                },
+              ],
+              timelineLast24Hours: [],
+            }
+          : [],
+        meta,
+      },
+    });
+  });
+}
+test("giám sát: mất quyền thì nói rõ, không báo mất kết nối", async ({
+  page,
+}) => {
+  let forbidden = false;
+  await monitorFixture(page, () =>
+    forbidden ? { status: 403, body: { message: "FORBIDDEN" } } : null,
+  );
+  await page.goto("/organizer/gate-monitor");
+  await expect(page.getByRole("region", { name: "Theo cổng" })).toContainText(
+    "lượt gần nhất 10:00:00 06/11/2026",
+  );
+  forbidden = true;
+  await expect(page.getByText(/chỉ dành cho Ban tổ chức/)).toBeVisible({
+    timeout: 12000,
+  });
+  await expect(page.getByText(/Mất kết nối/)).toHaveCount(0);
+  forbidden = false;
+  await button(page, "Thử lại").click();
+  await expect(page.getByText(/chỉ dành cho Ban tổ chức/)).toHaveCount(0);
+});
+test("giám sát: thông báo lỗi lần tải đầu đứng yên khi tải lại", async ({
+  page,
+}) => {
+  await monitorFixture(page, () => ({
+    status: 503,
+    body: { message: "Máy chủ tạm ngừng" },
+  }));
+  await page.goto("/organizer/gate-monitor");
+  const alerts = page.locator("main [role=alert]");
+  await expect(alerts).toHaveCount(2);
+  const first = await alerts.allInnerTexts();
+  // Qua ít nhất một chu kỳ tải lại, lấy mẫu liên tục.
+  for (let i = 0; i < 30; i++) {
+    expect(await alerts.allInnerTexts()).toEqual(first);
+    await page.waitForTimeout(250);
+  }
+});
+test("doanh thu: xem số tiền từng ngày, ngày 0 đồng không có cột", async ({
+  page,
+}) => {
+  const sales = [
+    { ...report.sales[0]!, sale_date: "2026-11-05", paid_revenue: "0" },
+    report.sales[0]!,
+  ];
+  await page.route(`${base}/${eventId}/reports?*`, (r) =>
+    r.fulfill({ json: { success: true, data: { ...report, sales } } }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/organizer/dashboard");
+  const bars = page
+    .getByRole("img", { name: /Doanh thu theo ngày/ })
+    .locator(":scope > div");
+  await expect(bars).toHaveCount(2);
+  expect((await bars.first().boundingBox())?.height ?? 0).toBe(0);
+  const row = page.getByRole("listitem").filter({ hasText: "06/11/2026" });
+  await expect(row).toBeHidden();
+  await page.getByText("Xem số tiền từng ngày").click();
+  await expect(row).toContainText("1.800.000 ₫");
+});
+test("doanh thu: kỳ quá dài vẫn có số tổng và nói rõ vì sao thiếu biểu đồ", async ({
+  page,
+}) => {
+  await page.route(`${base}/${eventId}/reports?*`, (r) =>
+    r.fulfill({
+      json: {
+        success: true,
+        data: { ...report, sales: [], salesTooLarge: true },
+      },
+    }),
+  );
+  await page.goto("/organizer/dashboard");
+  await expect(
+    page.getByRole("region", { name: "Tổng quan doanh thu" }),
+  ).toContainText("3 vé");
+  await expect(page.getByText(/quá nhiều dữ liệu để vẽ biểu đồ/)).toBeVisible();
+  await expect(page.getByText(/Chưa có khoản thu/)).toHaveCount(0);
+});
+test("nhân viên: tạo mới thì xóa ô tìm; phân công lỗi thì tải lại", async ({
+  page,
+}) => {
+  await staffFixture(page);
+  let loads = 0;
+  await page.route(`${staffBase}?*`, (r) => {
+    loads++;
+    return r.fulfill({
+      json: {
+        success: true,
+        data: [staff],
+        meta: { ...meta, hasMore: true },
+      },
+    });
+  });
+  await page.route(`${base}/${eventId}/staff`, (r) =>
+    r.fulfill({ status: 404, json: { message: "STAFF_NOT_FOUND" } }),
+  );
+  await page.goto("/organizer/staff");
+  await expect(button(page, "Nhân viên A")).toHaveAttribute(
+    "aria-haspopup",
+    "dialog",
+  );
+  const before = loads;
+  await choose(page, "Cổng của Nhân viên A", "Cổng B");
+  await expect(page.getByText(/không thuộc quyền quản lý/)).toBeVisible();
+  await expect.poll(() => loads).toBeGreaterThan(before);
+  const search = page.getByLabel(/Tìm trên trang/);
+  await search.fill("xyz");
+  await button(page, "Thêm nhân viên").click();
+  await page.getByLabel("Họ tên", { exact: true }).fill("Mới");
+  await page.getByLabel("Email", { exact: true }).fill("moi@example.com");
+  await page.getByLabel("Mật khẩu ban đầu").fill("LongPassword123!");
+  await button(page, "Tạo tài khoản").click();
+  await expect(search).toHaveValue("");
+});
+test("mỗi nút tải tệp có tên riêng", async ({ page }) => {
+  await reportFixture(page);
+  await page.route(`${exportBase}?*`, (r) =>
+    r.fulfill({
+      json: { success: true, data: [{ ...job, status: "COMPLETED" }], meta },
+    }),
+  );
+  await page.goto("/organizer/dashboard");
+  await openExports(page);
+  await expect(
+    page.getByRole("button", {
+      name: /Tải báo cáo XLSX, tạo lúc 06\/11\/2026/,
+    }),
+  ).toBeVisible();
 });
 for (const width of [320, 390, 1280]) {
   test(`header Ban tổ chức dạng viên thuốc ở ${width}px`, async ({ page }) => {

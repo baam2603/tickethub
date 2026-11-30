@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { useSession } from "@/features/identity";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
@@ -167,7 +168,12 @@ export function RevenueDashboard({ eventId }: { eventId: string }) {
                   · chưa trừ hoàn tiền
                 </p>
               </div>
-              {!days.length ? (
+              {data.salesTooLarge ? (
+                <p className="text-[15px] text-muted-foreground">
+                  Kỳ này có quá nhiều dữ liệu để vẽ biểu đồ và chia theo hạng
+                  vé. Chọn kỳ ngắn hơn hoặc xuất báo cáo.
+                </p>
+              ) : !days.length ? (
                 <p className="text-[15px] text-muted-foreground">
                   Chưa có khoản thu trong khoảng thời gian này.
                 </p>
@@ -182,7 +188,10 @@ export function RevenueDashboard({ eventId }: { eventId: string }) {
                       <div
                         key={sale.date}
                         title={`${day(sale.date)}: ${formatVndCurrency(sale.revenue)}`}
-                        className="min-h-2 max-w-16 flex-1 rounded-t-lg bg-primary"
+                        className={cn(
+                          "max-w-16 flex-1 rounded-t-lg bg-primary",
+                          sale.revenue > 0 && "min-h-2",
+                        )}
                         style={{
                           height: `${(Math.max(0, sale.revenue) / maxRevenue) * 100}%`,
                         }}
@@ -193,6 +202,26 @@ export function RevenueDashboard({ eventId }: { eventId: string }) {
                     <span>{day(days[0]!.date)}</span>
                     {days.length > 1 && <span>{day(days.at(-1)!.date)}</span>}
                   </p>
+                  <details className="group">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full text-[15px] font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                      Xem số tiền từng ngày
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+                      />
+                    </summary>
+                    <ul className="divide-y divide-border">
+                      {days.map((sale) => (
+                        <li
+                          key={sale.date}
+                          className="flex justify-between gap-4 py-2 tabular-nums"
+                        >
+                          <span>{day(sale.date)}</span>
+                          <span>{formatVndCurrency(sale.revenue)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 </>
               )}
             </div>

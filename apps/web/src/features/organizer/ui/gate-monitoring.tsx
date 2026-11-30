@@ -2,10 +2,14 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSession } from "@/features/identity";
+import { ApiError } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 import { formatNumberVi } from "@/shared/lib/format-vi";
-import { organizerOperationsApi as api } from "../api/organizer-operations-api";
+import {
+  organizerOperationsApi as api,
+  operationsError,
+} from "../api/organizer-operations-api";
 import { checkInPercent, scanRejection } from "../domain/operations";
 import {
   panelClass,
@@ -19,6 +23,21 @@ import {
 const RECENT = 5;
 const POLL_MS = 5000;
 
+/** Hết phiên hoặc mất quyền: tải lại cũng vô ích cho tới khi người dùng xử lý. */
+const isDenied = (error: unknown) =>
+  error instanceof ApiError && [401, 403, 404].includes(error.status);
+
+/**
+ * React Query xóa lỗi trong lúc tải lại khi chưa có dữ liệu. Giữ lỗi gần nhất
+ * để thông báo không nhấp nháy theo chu kỳ.
+ */
+function useSteadyError(error: unknown, hasData: boolean) {
+  const [last, setLast] = useState<unknown>(null);
+  if (error && error !== last) setLast(error);
+  if (hasData && !error && last) setLast(null);
+  return error ?? (hasData ? null : last);
+}
+
 export function GateMonitoring({ eventId }: { eventId: string }) {
   const { user } = useSession();
   const [page, setPage] = useState(1);
@@ -30,7 +49,9 @@ export function GateMonitoring({ eventId }: { eventId: string }) {
     // Mất mạng phải thành lỗi để hiện cảnh báo, không tạm dừng trong im lặng.
     networkMode: "always",
     refetchInterval: (q) =>
-      Math.max(POLL_MS, q.state.data?.suggestedPollIntervalMs || POLL_MS),
+      isDenied(q.state.error)
+        ? false
+        : Math.max(POLL_MS, q.state.data?.suggestedPollIntervalMs || POLL_MS),
     refetchIntervalInBackground: false,
   });
   const history = useQuery({
@@ -39,7 +60,8 @@ export function GateMonitoring({ eventId }: { eventId: string }) {
     retry: false,
     networkMode: "always",
     placeholderData: keepPreviousData,
-    refetchInterval: page === 1 ? POLL_MS : false,
+    refetchInterval: (q) =>
+      page === 1 && !isDenied(q.state.error) ? POLL_MS : false,
     refetchIntervalInBackground: false,
   });
   const data = query.data;
@@ -51,23 +73,37 @@ export function GateMonitoring({ eventId }: { eventId: string }) {
   const shown = showAll ? scans : scans.slice(0, RECENT);
   const gateName = (id: string | null) =>
     data?.gates.find((g) => g.gateId === id)?.gateName || "Chưa xác định cổng";
-  // Đang tải lại sau lỗi đầu tiên thì giữ thông báo, không nháy về "Đang tải".
-  const firstLoadFailed = !data && query.errorUpdateCount > 0;
+  const monitorError = useSteadyError(query.error, Boolean(data));
+  const historyError = useSteadyError(history.error, Boolean(history.data));
+  const failure = query.error ?? history.error;
+  const disconnected =
+    !(failure instanceof ApiError) ||
+    failure.status === 0 ||
+    failure.status >= 500;
+  function retry() {
+    void query.refetch();
+    void history.refetch();
+  }
   return (
     <div className="space-y-4">
       <QueryMessage
-        loading={!data && !firstLoadFailed}
-        error={
-          firstLoadFailed
-            ? (query.error ?? new Error("Đang thử kết nối lại..."))
-            : null
-        }
-        retry={() => void query.refetch()}
+        loading={!data && !monitorError}
+        error={data ? null : monitorError}
+        retry={retry}
       />
-      {data && (query.error || history.error) && (
-        <p role="alert" className={cn(panelClass, "text-destructive")}>
-          Mất kết nối cập nhật. Dữ liệu bên dưới có thể đã cũ.
-        </p>
+      {data && failure && (
+        <div className={`${panelClass} space-y-4`}>
+          <p role="alert" className="text-destructive">
+            {disconnected
+              ? "Mất kết nối cập nhật. Dữ liệu bên dưới có thể đã cũ."
+              : operationsError(failure)}
+          </p>
+          {!disconnected && (
+            <Button variant="outline" onClick={retry}>
+              Thử lại
+            </Button>
+          )}
+        </div>
       )}
       {data && summary && (
         <>
@@ -115,7 +151,7 @@ export function GateMonitoring({ eventId }: { eventId: string }) {
                     <p className="text-[13px] text-muted-foreground">
                       {gate.activeAssignedStaff} nhân viên
                       {gate.lastScanAt
-                        ? ` · lượt gần nhất ${clock(gate.lastScanAt)}`
+                        ? ` · lượt gần nhất ${clock(gate.lastScanAt)} ${vietnamDate(gate.lastScanAt)}`
                         : ""}
                     </p>
                   </div>
@@ -145,11 +181,11 @@ export function GateMonitoring({ eventId }: { eventId: string }) {
           </section>
         </>
       )}
-      {history.error && !history.data && (
+      {Boolean(historyError) && !history.data && (
         <>
           <QueryMessage
             loading={false}
-            error={history.error}
+            error={historyError}
             retry={() => void history.refetch()}
           />
           {page > 1 && (

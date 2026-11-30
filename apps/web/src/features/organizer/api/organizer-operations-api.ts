@@ -181,7 +181,6 @@ const messages: Record<string, string> = {
   EXPORT_EXPIRED: "Tệp báo cáo đã hết hạn. Vui lòng tạo báo cáo mới.",
   EXPORT_NOT_READY: "Báo cáo chưa hoàn tất. Vui lòng kiểm tra lại trạng thái.",
   EXPORT_FILE_NOT_FOUND: "Không tìm thấy tệp báo cáo. Vui lòng tạo lại.",
-  REPORT_TOO_LARGE: "Báo cáo quá lớn. Hãy thu hẹp bộ lọc hoặc xuất tệp nền.",
   STAFF_NOT_FOUND:
     "Nhân viên không tồn tại, đã khóa hoặc không thuộc quyền quản lý.",
   GATE_NOT_FOUND: "Cổng không thuộc sự kiện này.",
@@ -198,7 +197,6 @@ export function operationsError(error: unknown): string {
       return "Chức năng này chỉ dành cho Ban tổ chức có quyền quản lý sự kiện.";
     if (error.status === 404 || error.status === 501)
       return "Chưa tải được dữ liệu này. Vui lòng tải lại trang.";
-    if (error.status === 422) return messages.REPORT_TOO_LARGE!;
     if (error.status === 410) return messages.EXPORT_EXPIRED!;
     // Mã lỗi chưa dịch không đưa ra giao diện.
     return /^[A-Z0-9_]+$/.test(error.message) ? fallback : error.message;

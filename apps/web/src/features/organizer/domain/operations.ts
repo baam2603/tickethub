@@ -99,6 +99,7 @@ export const ReportSaleSchema = z.object({
 export const ReportSchema = z.object({
   summary: ReportSummarySchema.nullable(),
   sales: z.array(ReportSaleSchema),
+  salesTooLarge: z.boolean().optional(),
   analytics: z
     .object({
       cancellationPercentage: numeric,

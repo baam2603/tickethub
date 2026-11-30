@@ -49,7 +49,16 @@ export class ReportsService {
     // Sự kiện chưa có trong view: làm mới ngay thay vì chờ chu kỳ kế tiếp.
     if (!snapshot.summary && (await this.reader.refresh()))
       snapshot = await read();
-    const result = buildReport(snapshot, period, MAX_REPORT_ROWS);
+    // Quá nhiều dòng thì bỏ hẳn phần chi tiết (không cắt dở), số tổng vẫn đúng.
+    const salesTooLarge = snapshot.sales.length > MAX_REPORT_ROWS;
+    const result = {
+      ...buildReport(
+        salesTooLarge ? { ...snapshot, sales: [] } : snapshot,
+        period,
+        MAX_REPORT_ROWS,
+      ),
+      salesTooLarge,
+    };
     await this.cache.set(key, JSON.stringify(result));
     return result;
   }

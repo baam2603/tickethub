@@ -16,7 +16,7 @@ export function reportCacheKey(
   eventId: string,
   period: ReportPeriod,
 ): string {
-  return `uc09:v2:${organizerId}:${eventId}:${period.fromDate ?? "all"}:${period.toDate ?? "all"}:${period.ticketTypeId ?? "all"}:${period.voucherCode ?? "all"}`;
+  return `uc09:v3:${organizerId}:${eventId}:${period.fromDate ?? "all"}:${period.toDate ?? "all"}:${period.ticketTypeId ?? "all"}:${period.voucherCode ?? "all"}`;
 }
 
 /** Phí chỉ được công bố khi sự kiện có đúng một lệnh quyết toán đã chi. */
@@ -62,7 +62,9 @@ export function buildReport(
   };
 }
 
-export type Report = ReturnType<typeof buildReport>;
+export type Report = ReturnType<typeof buildReport> & {
+  salesTooLarge?: boolean;
+};
 
 export function exportPeriod(job: ExportJob): ReportPeriod {
   return {

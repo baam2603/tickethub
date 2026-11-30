@@ -7,6 +7,7 @@ import {
   seats,
   gates,
   eventStaff,
+  organizerStaff,
   venues,
   venueLayouts,
 } from "./schema";
@@ -240,6 +241,11 @@ async function seed() {
 
   // 7. Event Staff
   if (staffUser) {
+    // Nhân viên phải thuộc Ban tổ chức thì mới hiện trong danh sách quản lý.
+    await db
+      .insert(organizerStaff)
+      .values({ userId: staffUser.id, organizerId: orgProfile.id })
+      .onConflictDoNothing();
     await db.insert(eventStaff).values({
       eventId: sampleEvent.id,
       userId: staffUser.id,
