@@ -133,7 +133,15 @@ export class ProcessVnpayIpnUseCase {
     if (!areSettlementItemsValid(items)) return "MANUAL_REVIEW";
 
     const sold = decision === "APPLY_SUCCESS";
-    for (const item of items) {
+    const sortedItems = [...items].sort((a, b) => {
+      if (a.seatId !== null && b.seatId !== null) {
+        return a.seatId.localeCompare(b.seatId);
+      }
+      if (a.seatId !== null) return -1;
+      if (b.seatId !== null) return 1;
+      return a.ticketTypeId.localeCompare(b.ticketTypeId);
+    });
+    for (const item of sortedItems) {
       if (item.seatId !== null) {
         if (!(await tx.settleSeat(order, item, sold, now))) {
           throw new Error(

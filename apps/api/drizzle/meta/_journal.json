@@ -64,6 +64,13 @@
       "when": 1795917193435,
       "tag": "0008_w06_settlement",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796070931020,
+      "tag": "0009_audit_log_immutability",
+      "breakpoints": true
     }
   ]
 }

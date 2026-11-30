@@ -1,18 +1,17 @@
-import { Controller, Get, HttpException, HttpStatus } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  HttpException,
+  HttpStatus,
+  Inject,
+} from "@nestjs/common";
+import type Redis from "ioredis";
 import { sqlClient } from "../database/db";
-import Redis from "ioredis";
-import { env } from "../config/env.config";
+import { REDIS_CLIENT } from "../database/redis.module";
 
 @Controller("health")
 export class HealthController {
-  private redisClient: Redis;
-
-  constructor() {
-    this.redisClient = new Redis(env.REDIS_URL, {
-      lazyConnect: true,
-      maxRetriesPerRequest: 1,
-    });
-  }
+  constructor(@Inject(REDIS_CLIENT) private readonly redisClient: Redis) {}
 
   @Get()
   async getHealth() {
@@ -32,7 +31,7 @@ export class HealthController {
     }
 
     try {
-      if (this.redisClient.status !== "ready") {
+      if (this.redisClient.status === "wait") {
         await this.redisClient.connect();
       }
       const pingRes = await this.redisClient.ping();

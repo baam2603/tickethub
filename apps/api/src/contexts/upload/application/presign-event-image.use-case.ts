@@ -34,6 +34,7 @@ export class PresignEventImageUseCase {
     const uploadUrl = await this.storage.presignPut(
       key,
       dto.contentType,
+      dto.sizeBytes,
       PRESIGN_TTL_SECONDS,
     );
 

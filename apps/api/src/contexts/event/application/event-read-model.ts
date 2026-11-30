@@ -1,3 +1,4 @@
+import { EventStatus } from "@tickethub/shared";
 import { buildInventoryItems, groupSeatMap } from "../domain/event-rules";
 import { eventErrors } from "../domain/event.errors";
 import type { EventInventory, SeatMap } from "../domain/event.models";
@@ -44,6 +45,9 @@ export class EventReadModel {
   async loadSeatMap(eventId: string): Promise<SeatMap> {
     const event = await this.reader.findWithTicketTypes(eventId);
     if (!event) throw eventErrors.eventNotFound();
+    if (event.status !== EventStatus.PUBLISHED) {
+      throw eventErrors.notOpenForSale();
+    }
     return groupSeatMap(eventId, await this.reader.listSeatsOrdered(eventId));
   }
 

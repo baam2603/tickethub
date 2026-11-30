@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { OutboxStatus, UserStatus } from "@tickethub/shared";
 import { db } from "../../../database/db";
 import { outbox, users } from "../../../database/schema";
@@ -100,14 +100,26 @@ export class DrizzleUserRepository implements UserRepository {
 
   async recordFailedLogin(
     userId: string,
-    attempts: number,
-    lockedUntil: Date | null,
+    maxAttempts: number,
+    lockUntil: Date,
     at: Date,
   ) {
-    await db
+    const [updated] = await db
       .update(users)
-      .set({ failedLoginAttempts: attempts, lockedUntil, updatedAt: at })
-      .where(eq(users.id, userId));
+      .set({
+        failedLoginAttempts: sql`${users.failedLoginAttempts} + 1`,
+        lockedUntil: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${maxAttempts} THEN ${lockUntil.toISOString()}::timestamptz ELSE ${users.lockedUntil} END`,
+        updatedAt: at,
+      })
+      .where(eq(users.id, userId))
+      .returning({
+        attempts: users.failedLoginAttempts,
+        lockedUntil: users.lockedUntil,
+      });
+    return {
+      attempts: updated?.attempts ?? 1,
+      lockedUntil: updated?.lockedUntil ?? null,
+    };
   }
 
   async resetLoginFailures(userId: string, at: Date) {

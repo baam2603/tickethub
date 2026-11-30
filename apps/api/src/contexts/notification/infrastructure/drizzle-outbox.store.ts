@@ -102,11 +102,14 @@ export class DrizzleOutboxStore implements OutboxStore {
   }
 
   findStaleProcessing(input: {
-    eventType: string;
+    eventType?: string | undefined;
+    eventTypes?: string[] | undefined;
     olderThan: Date;
     onlyId?: string | undefined;
     limit: number;
   }): Promise<StaleOutboxEvent[]> {
+    const types =
+      input.eventTypes ?? (input.eventType ? [input.eventType] : []);
     return db
       .select({
         id: outbox.id,
@@ -119,7 +122,7 @@ export class DrizzleOutboxStore implements OutboxStore {
       .where(
         and(
           eq(outbox.status, OutboxStatus.PROCESSING),
-          eq(outbox.eventType, input.eventType),
+          types.length > 0 ? inArray(outbox.eventType, types) : undefined,
           lte(outbox.updatedAt, input.olderThan),
           input.onlyId ? eq(outbox.id, input.onlyId) : undefined,
         ),

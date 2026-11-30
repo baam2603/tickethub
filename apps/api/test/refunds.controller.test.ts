@@ -56,13 +56,16 @@ describe("RefundsController Unit Tests", () => {
 
   const controller = new RefundsController(mockPreview, mockRequest);
 
+  const orderId = "00000000-0000-4000-8000-000000000001";
+  const ticketId = "00000000-0000-4000-8000-000000000002";
+
   it("successfully previews refund", async () => {
     const res = await controller.preview(mockUser, {
-      orderId: "order-123",
-      ticketIds: ["tkt-1"],
+      orderId,
+      ticketIds: [ticketId],
     });
 
-    assert.equal(res.orderId, "order-123");
+    assert.equal(res.orderId, orderId);
     assert.equal(res.totalRefundAmount, 2500000);
   });
 
@@ -70,8 +73,8 @@ describe("RefundsController Unit Tests", () => {
     await assert.rejects(
       async () => {
         await controller.request(mockUser, "", {
-          orderId: "order-123",
-          ticketIds: ["tkt-1"],
+          orderId,
+          ticketIds: [ticketId],
           reason: "Bận việc đột xuất",
         });
       },
@@ -85,8 +88,8 @@ describe("RefundsController Unit Tests", () => {
 
   it("successfully executes refund when Idempotency-Key header is present", async () => {
     const res = await controller.request(mockUser, "idem-key-123", {
-      orderId: "order-123",
-      ticketIds: ["tkt-1"],
+      orderId,
+      ticketIds: [ticketId],
       reason: "Bận việc đột xuất",
     });
 

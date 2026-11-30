@@ -14,10 +14,10 @@ export interface UserRepository {
   activate(userId: string, at: Date): Promise<void>;
   recordFailedLogin(
     userId: string,
-    attempts: number,
-    lockedUntil: Date | null,
+    maxAttempts: number,
+    lockUntil: Date,
     at: Date,
-  ): Promise<void>;
+  ): Promise<{ attempts: number; lockedUntil: Date | null }>;
   resetLoginFailures(userId: string, at: Date): Promise<void>;
 }
 

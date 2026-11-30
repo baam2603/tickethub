@@ -164,6 +164,23 @@ class DrizzleCheckoutTransaction implements CheckoutTransaction {
       idempotencyKey: input.idempotencyKey,
     });
   }
+
+  async updatePendingTransactionCheckout(input: {
+    transactionId: string;
+    createDate: string;
+    paymentUrl: string;
+  }) {
+    await this.tx
+      .update(transactions)
+      .set({
+        rawCallback: {
+          vnp_CreateDate: input.createDate,
+          checkoutUrl: input.paymentUrl,
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(transactions.id, input.transactionId));
+  }
 }
 
 export class DrizzleCheckoutUnitOfWork implements CheckoutUnitOfWork {

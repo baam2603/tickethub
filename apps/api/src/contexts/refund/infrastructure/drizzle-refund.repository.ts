@@ -223,7 +223,8 @@ class DrizzleRefundTransaction implements RefundTransaction {
   }
 
   async decrementSoldCount(counts: ReadonlyMap<string, number>, at: Date) {
-    for (const [ticketTypeId, count] of counts) {
+    const sorted = [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+    for (const [ticketTypeId, count] of sorted) {
       await this.tx
         .update(ticketTypes)
         .set({

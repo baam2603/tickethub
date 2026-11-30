@@ -10,11 +10,11 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import type {
-  RefundExecuteRequest,
-  RefundExecuteResponse,
-  RefundPreviewRequest,
-  RefundPreviewResponse,
+import {
+  RefundExecuteRequestSchema,
+  RefundPreviewRequestSchema,
+  type RefundExecuteResponse,
+  type RefundPreviewResponse,
 } from "@tickethub/shared";
 import { JwtAuthGuard } from "../../identity/interface/guards/jwt-auth.guard";
 import {
@@ -60,12 +60,19 @@ export class RefundsController {
   @Post("preview")
   async preview(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() body: RefundPreviewRequest,
+    @Body() body: unknown,
   ): Promise<RefundPreviewResponse> {
+    const parsed = RefundPreviewRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Dữ liệu xem trước hoàn vé không hợp lệ",
+        details: parsed.error.format(),
+      });
+    }
     return mapDomainErrors(() =>
       this.previewRefund.execute(
         { userId: user.userId, role: user.role },
-        body,
+        parsed.data,
       ),
     );
   }
@@ -74,15 +81,22 @@ export class RefundsController {
   async request(
     @CurrentUser() user: AuthenticatedUser,
     @Headers("idempotency-key") idempotencyKey: string,
-    @Body() body: RefundExecuteRequest,
+    @Body() body: unknown,
   ): Promise<RefundExecuteResponse> {
     if (!idempotencyKey || idempotencyKey.trim() === "") {
       throw new BadRequestException("Missing Idempotency-Key header");
     }
+    const parsed = RefundExecuteRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: "Dữ liệu yêu cầu hoàn vé không hợp lệ",
+        details: parsed.error.format(),
+      });
+    }
     return mapDomainErrors(() =>
       this.requestRefund.execute(
         { userId: user.userId, role: user.role },
-        body,
+        parsed.data,
         idempotencyKey.trim(),
       ),
     );

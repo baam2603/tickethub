@@ -24,6 +24,11 @@ export interface CheckoutTransaction {
     createDate: string;
     paymentUrl: string;
   }): Promise<void>;
+  updatePendingTransactionCheckout(input: {
+    transactionId: string;
+    createDate: string;
+    paymentUrl: string;
+  }): Promise<void>;
 }
 
 export interface CheckoutUnitOfWork {

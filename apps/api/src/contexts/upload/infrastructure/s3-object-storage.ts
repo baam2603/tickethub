@@ -30,15 +30,21 @@ export class S3ObjectStorage implements ObjectStorage {
     this.client = new S3Client(config);
   }
 
-  presignPut(key: string, contentType: string, expiresInSeconds: number) {
+  presignPut(
+    key: string,
+    contentType: string,
+    contentLength: number,
+    expiresInSeconds: number,
+  ) {
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: key,
       ContentType: contentType,
+      ContentLength: contentLength,
     });
     return getSignedUrl(this.client, command, {
       expiresIn: expiresInSeconds,
-      signableHeaders: new Set(["content-type"]),
+      signableHeaders: new Set(["content-type", "content-length"]),
     });
   }
 

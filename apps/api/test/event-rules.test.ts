@@ -191,7 +191,7 @@ describe("EventReadModel cache-aside", () => {
     const reader = {
       findWithTicketTypes: async () => {
         loads++;
-        return { id: "e1" } as never;
+        return { id: "e1", status: "PUBLISHED" } as never;
       },
       listSeatsOrdered: async () => [],
     } as unknown as EventReadRepository;

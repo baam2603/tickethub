@@ -7,7 +7,7 @@ export const RegisterRequestSchema = z.object({
   fullName: z.string().min(2).max(150),
   phone: z
     .string()
-    .regex(/^(0|\+84)[3|5|7|8|9][0-9]{8}$/)
+    .regex(/^(0|\+84)[35789][0-9]{8}$/)
     .optional(),
   role: z.enum([UserRole.BUYER, UserRole.ORGANIZER]).default(UserRole.BUYER),
 });

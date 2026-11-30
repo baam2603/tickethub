@@ -1,3 +1,7 @@
+import {
+  REFUND_NOTICE_EVENT_TYPE,
+  REVIEW_EVENT_TYPES,
+} from "../domain/email.types";
 import { decideRecovery } from "../domain/recovery-decision";
 import type {
   EmailJobQueue,
@@ -38,7 +42,11 @@ export class RecoverOutboxUseCase {
 
     const cutoff = new Date(Date.now() - STALE_AFTER_MS);
     const events = await this.store.findStaleProcessing({
-      eventType: "USER_REGISTERED",
+      eventTypes: [
+        "USER_REGISTERED",
+        ...REVIEW_EVENT_TYPES,
+        REFUND_NOTICE_EVENT_TYPE,
+      ],
       olderThan: cutoff,
       onlyId: options.targetId,
       limit: 20,

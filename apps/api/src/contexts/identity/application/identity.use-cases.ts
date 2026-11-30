@@ -17,8 +17,9 @@ import {
   assertStatusAllowsLogin,
   failureError,
   hasLoginFailureState,
+  LOCK_DURATION_MS,
+  MAX_FAILED_ATTEMPTS,
   normalizeEmail,
-  registerFailedAttempt,
 } from "../domain/login-policy";
 import type { RegisteredUser } from "../domain/user.models";
 
@@ -117,11 +118,10 @@ export class LoginUseCase {
 
     const matches = await this.hasher.verify(user.passwordHash, dto.password);
     if (!matches) {
-      const outcome = registerFailedAttempt(user, now);
-      await this.users.recordFailedLogin(
+      const outcome = await this.users.recordFailedLogin(
         user.id,
-        outcome.attempts,
-        outcome.lockedUntil,
+        MAX_FAILED_ATTEMPTS,
+        new Date(now.getTime() + LOCK_DURATION_MS),
         now,
       );
       throw failureError(outcome);

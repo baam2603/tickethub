@@ -105,7 +105,10 @@ export class BookingCommands {
           expiresAt,
         );
       }
-      for (const item of autoSeated) {
+      const sortedAutoSeated = [...autoSeated].sort((a, b) =>
+        a.ticketTypeId.localeCompare(b.ticketTypeId),
+      );
+      for (const item of sortedAutoSeated) {
         await this.holdAutoSeats(
           tx,
           dto.eventId,
@@ -116,7 +119,10 @@ export class BookingCommands {
           expiresAt,
         );
       }
-      for (const item of standing) {
+      const sortedStanding = [...standing].sort((a, b) =>
+        a.ticketTypeId.localeCompare(b.ticketTypeId),
+      );
+      for (const item of sortedStanding) {
         await this.holdStanding(tx, dto.eventId, item, types, draft, now);
       }
 

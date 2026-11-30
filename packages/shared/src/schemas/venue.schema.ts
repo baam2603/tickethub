@@ -13,12 +13,19 @@ export type VenueCategory = (typeof VenueCategoryEnum)[number];
 
 // Hàm kiểm tra an toàn cho nội dung SVG
 const isSafeSvg = (content: string): boolean => {
-  const lower = content.toLowerCase();
-  if (lower.includes("<script") || lower.includes("</script>")) {
+  if (
+    /<\s*\/?\s*(?:script|foreignobject|iframe|object|embed|applet|meta|base)\b/i.test(
+      content,
+    )
+  ) {
     return false;
   }
-  // Kiểm tra thuộc tính onload, onclick,...
-  if (/\son[a-z]+\s*=/i.test(content)) {
+  // Kiểm tra thuộc tính sự kiện (kể cả dạng <svg/onload=...>)
+  if (/[\s/]on[a-z]+\s*=/i.test(content)) {
+    return false;
+  }
+  // Chặn URI thực thi mã
+  if (/(?:javascript|vbscript)\s*:|data\s*:\s*text\/html/i.test(content)) {
     return false;
   }
   return true;

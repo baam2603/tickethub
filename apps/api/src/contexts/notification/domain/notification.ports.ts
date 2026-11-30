@@ -55,7 +55,8 @@ export interface OutboxStore {
   /** PROCESSING -> COMPLETED; false neu trang thai da doi. */
   complete(id: string, now: Date): Promise<boolean>;
   findStaleProcessing(input: {
-    eventType: string;
+    eventType?: string | undefined;
+    eventTypes?: string[] | undefined;
     olderThan: Date;
     onlyId?: string | undefined;
     limit: number;

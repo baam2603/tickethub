@@ -96,13 +96,20 @@ describe("Venue & Venue Layout Validation Schemas", () => {
     assert.equal(parsed.name, validLayout.name);
     assert.equal(parsed.defaultZones.length, 2);
 
-    // Rejects SVG with script tag
-    assert.throws(() =>
-      CreateVenueLayoutSchema.parse({
-        ...validLayout,
-        svgContent: '<svg><script>alert("xss")</script></svg>',
-      }),
-    );
+    // Rejects SVG with script tag, slash-delimited handler, foreignObject, or javascript URI
+    for (const unsafeSvg of [
+      '<svg><script>alert("xss")</script></svg>',
+      "<svg/onload=alert(1)>",
+      '<svg><foreignObject><body onload="alert(1)"></body></foreignObject></svg>',
+      '<svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg>',
+    ]) {
+      assert.throws(() =>
+        CreateVenueLayoutSchema.parse({
+          ...validLayout,
+          svgContent: unsafeSvg,
+        }),
+      );
+    }
   });
 
   it("VenueFilterQuerySchema parses defaults and filters", () => {

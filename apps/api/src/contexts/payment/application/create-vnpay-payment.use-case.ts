@@ -76,13 +76,19 @@ export class CreateVnpayPaymentUseCase {
         expiresAt: order.expiresAt,
       });
 
-      // Luu giao dich truoc khi tra URL; chi INSERT khi chua co giao dich
+      // Luu giao dich truoc khi tra URL; cap nhat lai vnp_CreateDate neu giao dich cu chua co
       if (!existing) {
         await tx.insertPendingTransaction({
           orderId: order.id,
           transactionRef,
           amount: order.finalAmount,
           idempotencyKey: key,
+          createDate: payment.createDate,
+          paymentUrl: payment.paymentUrl,
+        });
+      } else if (payment.createDate) {
+        await tx.updatePendingTransactionCheckout({
+          transactionId: existing.id,
           createDate: payment.createDate,
           paymentUrl: payment.paymentUrl,
         });

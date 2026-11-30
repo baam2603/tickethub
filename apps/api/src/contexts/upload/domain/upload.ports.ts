@@ -12,6 +12,7 @@ export interface ObjectStorage {
   presignPut(
     key: string,
     contentType: string,
+    contentLength: number,
     expiresInSeconds: number,
   ): Promise<string>;
   /** Tra ve null neu doi tuong khong ton tai. */

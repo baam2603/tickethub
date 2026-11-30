@@ -2,14 +2,19 @@ import { z } from "zod";
 export const HoldSeatItemSchema = z.object({
   seatId: z.string().uuid().optional(),
   ticketTypeId: z.string().uuid(),
-  quantity: z.number().int().positive().default(1),
+  quantity: z.number().int().min(1).max(6).default(1),
 });
 export type HoldSeatItem = z.infer<typeof HoldSeatItemSchema>;
 
-export const HoldSeatsRequestSchema = z.object({
-  eventId: z.string().uuid(),
-  items: z.array(HoldSeatItemSchema).min(1).max(6),
-});
+export const HoldSeatsRequestSchema = z
+  .object({
+    eventId: z.string().uuid(),
+    items: z.array(HoldSeatItemSchema).min(1).max(6),
+  })
+  .refine(
+    (data) => data.items.reduce((sum, item) => sum + item.quantity, 0) <= 6,
+    { message: "Tối đa 6 vé trên một giao dịch" },
+  );
 export type HoldSeatsRequest = z.infer<typeof HoldSeatsRequestSchema>;
 
 export const AllocatedSeatItemSchema = z.object({
