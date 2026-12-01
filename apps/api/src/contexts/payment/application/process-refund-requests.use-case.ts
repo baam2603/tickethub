@@ -69,6 +69,7 @@ export class ProcessRefundRequestsUseCase {
     };
     const events = await this.store.findPending(limit, new Date());
     result.found = events.length;
+    if (events.length === 0) return result;
     this.logger.log(`[Refund] Found ${events.length} refund requests`);
 
     for (const event of events) {
@@ -118,6 +119,7 @@ export class ProcessRefundRequestsUseCase {
         event.id,
         "Missing successful VNPay transaction or pending refund rows",
         new Date(),
+        event.verifying ? undefined : payload,
       );
       return "failed";
     }
@@ -128,6 +130,7 @@ export class ProcessRefundRequestsUseCase {
         event.id,
         "Refund amount must be positive",
         new Date(),
+        event.verifying ? undefined : payload,
       );
       return "failed";
     }
@@ -151,8 +154,9 @@ export class ProcessRefundRequestsUseCase {
       if (marked === "INVALID") {
         await this.store.failEvent(
           event.id,
-          "Refund rows are not PENDING",
+          "Refund rows or amount are invalid",
           new Date(),
+          payload,
         );
         return "failed";
       }

@@ -17,7 +17,7 @@ import {
   resolveOrderStatusAfterRefund,
   type RefundActor,
 } from "../domain/refund-rules";
-import { refundErrors } from "../domain/refund.errors";
+import { RefundDomainError, refundErrors } from "../domain/refund.errors";
 import type {
   RefundNotifier,
   RefundQueryPort,
@@ -50,7 +50,11 @@ export class RequestRefundUseCase {
       scopedKey,
       actor.userId,
     );
-    if (replay) return replay;
+    if (replay) {
+      if (replay.orderId !== dto.orderId)
+        throw refundErrors.idempotencyConflict();
+      return replay;
+    }
 
     let outcome: {
       response: RefundExecuteResponse;
@@ -95,6 +99,9 @@ export class RequestRefundUseCase {
           refundPercentage,
           totalPreviouslyRefunded,
         });
+
+        if (breakdown.totalRefundAmount <= 0)
+          throw refundErrors.noRefundAmount();
 
         await tx.cancelTickets(dto.ticketIds, now);
 
@@ -184,12 +191,16 @@ export class RequestRefundUseCase {
         return { response, eventId: order.eventId, seatIdsByEvent };
       });
     } catch (error) {
-      if (isUniqueViolation(error)) {
+      if (isUniqueViolation(error) || error instanceof RefundDomainError) {
         const concurrentReplay = await this.query.findIdempotentResponse(
           scopedKey,
           actor.userId,
         );
-        if (concurrentReplay) return concurrentReplay;
+        if (concurrentReplay) {
+          if (concurrentReplay.orderId !== dto.orderId)
+            throw refundErrors.idempotencyConflict();
+          return concurrentReplay;
+        }
       }
       throw error;
     }

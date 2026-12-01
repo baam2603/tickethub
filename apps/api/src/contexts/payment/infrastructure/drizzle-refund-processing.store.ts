@@ -286,7 +286,8 @@ export class DrizzleRefundProcessingStore implements RefundProcessingStore {
       await tx
         .update(refunds)
         .set({
-          status: RefundStatus.PENDING,
+          status: input.giveUp ? RefundStatus.FAILED : RefundStatus.PENDING,
+          processedAt: input.giveUp ? input.now : null,
           retryCount: input.retryCount,
           errorMessage: input.message,
           updatedAt: input.now,
@@ -316,7 +317,12 @@ export class DrizzleRefundProcessingStore implements RefundProcessingStore {
     });
   }
 
-  async failEvent(eventId: string, message: string, now: Date): Promise<void> {
+  async failEvent(
+    eventId: string,
+    message: string,
+    now: Date,
+    unsent?: RefundRequestedPayload,
+  ): Promise<void> {
     await db.transaction(async (tx) => {
       const [failed] = await tx
         .update(outbox)
@@ -332,14 +338,31 @@ export class DrizzleRefundProcessingStore implements RefundProcessingStore {
           ),
         )
         .returning({ id: outbox.id });
-      if (failed)
-        await tx.insert(auditLog).values({
-          actorRole: "SYSTEM",
-          action: "VNPAY_REFUND_MANUAL_REVIEW",
-          targetType: "OUTBOX",
-          targetId: eventId,
-          changes: { reason: message },
-        });
+      if (!failed) return;
+      if (unsent) {
+        await tx
+          .update(refunds)
+          .set({
+            status: RefundStatus.FAILED,
+            errorMessage: message,
+            processedAt: now,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(refunds.orderId, unsent.orderId),
+              inArray(refunds.id, unsent.refundIds),
+              eq(refunds.status, RefundStatus.PENDING),
+            ),
+          );
+      }
+      await tx.insert(auditLog).values({
+        actorRole: "SYSTEM",
+        action: "VNPAY_REFUND_MANUAL_REVIEW",
+        targetType: "OUTBOX",
+        targetId: eventId,
+        changes: { reason: message },
+      });
     });
   }
 

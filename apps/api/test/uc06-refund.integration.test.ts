@@ -32,6 +32,7 @@ import {
   BadRequestException,
   ForbiddenException,
   ConflictException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 
 describe("UC06: Ticket Cancellation & Automated Refund Integration Tests", () => {
@@ -382,11 +383,16 @@ describe("UC06: Ticket Cancellation & Automated Refund Integration Tests", () =>
     // --- Sub-test 4: Partial Refund 1 (Refund Ticket 1 only) ---
     const idempKey1 = `IK-${randomUUID()}`;
     createdIdempKeys.push(idempKey1);
-    const executeRes1 = await refundsController.request(buyer1User, idempKey1, {
+    const firstRequest = {
       orderId: order!.id,
       ticketIds: [t1!.id],
       reason: "Ke hoach ca nhan thay doi",
-    });
+    };
+    const [executeRes1, concurrentReplay] = await Promise.all([
+      refundsController.request(buyer1User, idempKey1, firstRequest),
+      refundsController.request(buyer1User, idempKey1, firstRequest),
+    ]);
+    assert.deepEqual(concurrentReplay, executeRes1);
 
     assert.equal(executeRes1.orderId, order!.id);
     assert.equal(executeRes1.status, "PROCESSING");
@@ -471,6 +477,53 @@ describe("UC06: Ticket Cancellation & Automated Refund Integration Tests", () =>
         return true;
       },
     );
+
+    await db
+      .update(tickets)
+      .set({ status: TicketStatus.CHECKED_IN })
+      .where(eq(tickets.id, t2!.id));
+    await assert.rejects(
+      () =>
+        refundsController.preview(buyer1User, {
+          orderId: order!.id,
+          ticketIds: [t2!.id],
+        }),
+      (err: unknown) =>
+        err instanceof UnprocessableEntityException &&
+        err.message === "TICKET_ALREADY_CHECKED_IN",
+    );
+    await db
+      .update(tickets)
+      .set({ status: TicketStatus.SOLD })
+      .where(eq(tickets.id, t2!.id));
+
+    await db
+      .update(orders)
+      .set({ finalAmount: "2250000" })
+      .where(eq(orders.id, order!.id));
+    await assert.rejects(
+      () =>
+        refundsController.request(buyer1User, conflictIdempKey, {
+          orderId: order!.id,
+          ticketIds: [t2!.id],
+          reason: "No remaining balance",
+        }),
+      (err: unknown) =>
+        err instanceof UnprocessableEntityException &&
+        err.message === "REFUND_AMOUNT_NOT_POSITIVE",
+    );
+    assert.equal(
+      (
+        await db.query.tickets.findFirst({
+          where: eq(tickets.id, t2!.id),
+        })
+      )?.status,
+      TicketStatus.SOLD,
+    );
+    await db
+      .update(orders)
+      .set({ finalAmount: order!.finalAmount })
+      .where(eq(orders.id, order!.id));
 
     // --- Sub-test 6: Partial Refund 2 (Refund Ticket 2 -> Full order refund) ---
     const idempKey2 = `IK-${randomUUID()}`;
@@ -623,7 +676,7 @@ describe("UC06: Ticket Cancellation & Automated Refund Integration Tests", () =>
       role: UserRole.BUYER,
     };
 
-    // Sub-test A: STRICT policy when < 14 days (10 days out) -> throws BadRequestException (0% refund)
+    // Sub-test A: STRICT policy when < 14 days (10 days out) -> throws HTTP 422 (0% refund)
     await assert.rejects(
       async () => {
         await refundsController.preview(buyer1User, {
@@ -632,7 +685,7 @@ describe("UC06: Ticket Cancellation & Automated Refund Integration Tests", () =>
         });
       },
       (err: unknown) => {
-        assert.ok(err instanceof BadRequestException);
+        assert.ok(err instanceof UnprocessableEntityException);
         assert.match((err as Error).message, /REFUND_POLICY_NOT_ELIGIBLE/);
         return true;
       },
@@ -726,7 +779,7 @@ describe("UC06: Ticket Cancellation & Automated Refund Integration Tests", () =>
     assert.equal(strictEligiblePreview.totalRefundAmount, 500000);
     assert.equal(strictEligiblePreview.totalFeeDeducted, 500000);
 
-    // Sub-test C: NO_REFUND event test -> always throws BadRequestException
+    // Sub-test C: NO_REFUND event test -> always throws HTTP 422
     const [noRefundEvt] = await db
       .insert(events)
       .values({
@@ -807,7 +860,7 @@ describe("UC06: Ticket Cancellation & Automated Refund Integration Tests", () =>
         });
       },
       (err: unknown) => {
-        assert.ok(err instanceof BadRequestException);
+        assert.ok(err instanceof UnprocessableEntityException);
         assert.match((err as Error).message, /REFUND_POLICY_NOT_ELIGIBLE/);
         return true;
       },

@@ -58,6 +58,8 @@ export function assertTicketsRefundable(
     throw refundErrors.ticketsNotFound();
   }
   for (const t of found) {
+    if (t.status === TicketStatus.CHECKED_IN)
+      throw refundErrors.ticketAlreadyCheckedIn();
     if (t.status !== TicketStatus.SOLD) {
       throw refundErrors.ticketNotEligible(t.id, t.status);
     }
