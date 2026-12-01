@@ -138,4 +138,46 @@ export const eventErrors = {
       "VENUE_LAYOUT_NOT_FOUND",
       "Không tìm thấy sơ đồ khán đài đã chọn",
     ),
+  promotionEventNotEligible: () =>
+    err(
+      "BAD_REQUEST",
+      "PROMOTION_EVENT_NOT_ELIGIBLE",
+      "Chỉ sự kiện đang mở bán và chưa kết thúc mới có thể đăng ký quảng bá",
+    ),
+  promotionNotFound: () =>
+    err(
+      "NOT_FOUND",
+      "PROMOTION_NOT_FOUND",
+      "Không tìm thấy chiến dịch quảng bá",
+    ),
+  promotionBidTooLow: (minBidVnd: number) =>
+    err(
+      "BAD_REQUEST",
+      "PROMOTION_BID_TOO_LOW",
+      `Giá thầu mỗi ngày phải từ ${minBidVnd.toLocaleString("vi-VN")} đ trở lên`,
+    ),
+  promotionPinTopUnavailable: () =>
+    err(
+      "CONFLICT",
+      "PROMOTION_PIN_TOP_UNAVAILABLE",
+      "Vị trí khóa đầu #1 trong khung ngày này đã được đặt trước",
+    ),
+  promotionQuoteExpired: () =>
+    err(
+      "CONFLICT",
+      "PROMOTION_QUOTE_EXPIRED",
+      "Báo giá đã hết hiệu lực 15 phút, vui lòng lấy báo giá mới",
+    ),
+  promotionNotBoostable: () =>
+    err(
+      "BAD_REQUEST",
+      "PROMOTION_NOT_BOOSTABLE",
+      "Chỉ chiến dịch đang chạy hoặc đã lên lịch mới có thể nâng giá thầu",
+    ),
+  promotionPaymentUnavailable: () =>
+    err(
+      "BAD_REQUEST",
+      "PROMOTION_PAYMENT_UNAVAILABLE",
+      "Cổng thanh toán VNPay hiện chưa được cấu hình hoặc tạm gián đoạn",
+    ),
 };

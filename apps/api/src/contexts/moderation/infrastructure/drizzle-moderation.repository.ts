@@ -4,12 +4,14 @@ import {
   OrderStatus,
   OrganizerStatus,
   OutboxStatus,
+  PromotionStatus,
   SeatStatus,
   type EventControlQuery,
 } from "@tickethub/shared";
 import { db } from "../../../database/db";
 import {
   auditLog,
+  eventPromotions,
   events,
   orders,
   organizerProfiles,
@@ -182,6 +184,21 @@ class DrizzleModerationTransaction implements ModerationTransaction {
         ),
       )
       .returning();
+    if (updated) {
+      await this.tx
+        .update(eventPromotions)
+        .set({ status: PromotionStatus.SUSPENDED, updatedAt: input.now })
+        .where(
+          and(
+            eq(eventPromotions.eventId, input.eventId),
+            inArray(eventPromotions.status, [
+              PromotionStatus.ACTIVE,
+              PromotionStatus.SCHEDULED,
+              PromotionStatus.PENDING_PAYMENT,
+            ]),
+          ),
+        );
+    }
     return updated ?? null;
   }
 

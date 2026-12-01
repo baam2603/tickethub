@@ -8,8 +8,12 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import {
   BuyerOrderDetailSchema,
+  PromotionPaymentStatusSchema,
+  PromotionPlacement,
+  PromotionStatus,
   type BuyerOrderDetail,
 } from "@tickethub/shared";
+import { formatVnd } from "@/shared/lib/format-vi";
 import { apiClient } from "@/shared/api/client";
 import { money, paymentState } from "../domain/order-checkout";
 import {
@@ -186,6 +190,113 @@ function OrderResult({ orderId }: { orderId: string }) {
   );
 }
 
+function PromotionPaymentResult({
+  transactionRef,
+}: {
+  transactionRef: string;
+}) {
+  const query = useQuery({
+    queryKey: ["promotion-payment-result", transactionRef],
+    queryFn: async () =>
+      PromotionPaymentStatusSchema.parse(
+        await apiClient<unknown>(
+          `/organizer/promotions/status/${encodeURIComponent(transactionRef)}`,
+        ),
+      ),
+    retry: false,
+    refetchInterval: (q) => {
+      const data = q.state.data;
+      if (
+        data?.status === PromotionStatus.PENDING_PAYMENT ||
+        data?.hasPendingBoost
+      ) {
+        return 3000;
+      }
+      return false;
+    },
+  });
+
+  if (query.isPending && query.errorUpdateCount === 0) return <Checking />;
+
+  const promo = query.data;
+  const succeeded =
+    promo &&
+    (promo.status === PromotionStatus.ACTIVE ||
+      promo.status === PromotionStatus.SCHEDULED) &&
+    !promo.hasPendingBoost;
+  const processing =
+    promo &&
+    (promo.status === PromotionStatus.PENDING_PAYMENT || promo.hasPendingBoost);
+  const tone: ResultView["tone"] = succeeded
+    ? "success"
+    : processing
+      ? "neutral"
+      : promo
+        ? "destructive"
+        : "neutral";
+  const Icon = succeeded ? Check : processing ? Clock3 : promo ? X : CircleHelp;
+  const title = succeeded
+    ? "Chiến dịch quảng bá đã được kích hoạt"
+    : processing
+      ? "Đang xác nhận thanh toán quảng bá"
+      : promo
+        ? "Thanh toán quảng bá chưa thành công"
+        : "Không tìm thấy giao dịch quảng bá";
+
+  return (
+    <>
+      <section
+        data-testid="result-card"
+        className="rounded-3xl bg-background p-6 text-center shadow-sheet"
+      >
+        <span
+          className={cn(
+            "mx-auto mb-4 flex size-16 items-center justify-center rounded-full",
+            TONE[tone],
+          )}
+        >
+          <Icon aria-hidden="true" className="size-7" />
+        </span>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">
+          {title}
+        </h1>
+        {query.error && (
+          <div className="mt-4">
+            <FlowError error={query.error} />
+          </div>
+        )}
+        {promo && (
+          <div className="mt-6 space-y-2 border-t border-border pt-4 text-left">
+            <p className="font-semibold break-words">{promo.eventTitle}</p>
+            <p className="text-[13px] text-muted-foreground">
+              Vị trí:{" "}
+              {promo.placement === PromotionPlacement.SPOTLIGHT_HERO
+                ? "Spotlight đầu trang"
+                : "Nổi bật trang đầu"}{" "}
+              ({promo.durationDays} ngày)
+            </p>
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
+              <span className="text-muted-foreground">Giá thầu hiện tại</span>
+              <span className="font-semibold tabular-nums">
+                {formatVnd(promo.bidPerDayVnd)}/ngày
+              </span>
+            </p>
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3 pt-1">
+              <span className="text-muted-foreground">Tổng thanh toán</span>
+              <strong className="text-[17px] font-semibold whitespace-nowrap tabular-nums">
+                {formatVnd(promo.totalAmountVnd)}
+              </strong>
+            </p>
+          </div>
+        )}
+      </section>
+      <Button asChild size="lg" className="w-full">
+        <Link href="/organizer/events">Về quản lý sự kiện</Link>
+      </Button>
+    </>
+  );
+}
+
 function ResultRoute() {
   const params = useSearchParams();
   const explicitId = params.get("orderId");
@@ -208,6 +319,9 @@ function ResultRoute() {
     }
     queueMicrotask(() => setReturnedId(id));
   }, [transactionRef]);
+  if (explicitId === null && transactionRef?.startsWith("PROMO")) {
+    return <PromotionPaymentResult transactionRef={transactionRef} />;
+  }
   if (explicitId === null && returnedId === undefined) return <Checking />;
   const valid = z
     .string()

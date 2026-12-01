@@ -32,5 +32,16 @@ export const PublicEventSchema = z.object({
   gateOpeningTime: z.string().datetime(),
   mapKey: z.string().nullable(),
   ticketTypes: z.array(PublicTicketTypeSchema),
+  hotScore: z.number().min(0).max(100).optional(),
+  isHot: z.boolean().optional(),
+  spotlightPromotionId: z.string().uuid().nullable().optional(),
+  featuredPromotionId: z.string().uuid().nullable().optional(),
 });
 export type PublicEvent = z.infer<typeof PublicEventSchema>;
+
+export const HomepageDiscoverySchema = z.object({
+  spotlight: z.array(PublicEventSchema),
+  featured: z.array(PublicEventSchema),
+  items: z.array(PublicEventSchema),
+});
+export type HomepageDiscovery = z.infer<typeof HomepageDiscoverySchema>;

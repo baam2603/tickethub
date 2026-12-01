@@ -31,3 +31,5 @@ export * from "./reconciliation-cases";
 export * from "./reconciliation-reports";
 
 export * from "./event-favorites";
+
+export * from "./event-promotions";

@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Layers,
   BarChart3,
+  Sparkles,
   X,
 } from "lucide-react";
 import { EventStatus } from "@tickethub/shared";
@@ -63,6 +64,7 @@ export function EventsTableViews({ vm }: { vm: OrganizerEventsScreen }) {
     paginatedEvents,
     handleClearFilters,
     handleSubmitForApproval,
+    setPromotingEvent,
     hasActiveFilters,
   } = vm;
 
@@ -456,22 +458,40 @@ export function EventsTableViews({ vm }: { vm: OrganizerEventsScreen }) {
             )}
 
             {activeEvent.status === EventStatus.PUBLISHED && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setActiveMenuId(null);
-                  setMenuPos(null);
-                  router.push(`/organizer/events/${activeEvent.id}/stats`);
-                }}
-                className={MENU_ITEM}
-              >
-                <BarChart3
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span>Xem thống kê</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActiveMenuId(null);
+                    setMenuPos(null);
+                    setPromotingEvent(activeEvent);
+                  }}
+                  className={`${MENU_ITEM} font-semibold text-primary`}
+                >
+                  <Sparkles
+                    className="size-4 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Quảng bá sự kiện</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActiveMenuId(null);
+                    setMenuPos(null);
+                    router.push(`/organizer/events/${activeEvent.id}/stats`);
+                  }}
+                  className={MENU_ITEM}
+                >
+                  <BarChart3
+                    className="size-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span>Xem thống kê</span>
+                </button>
+              </>
             )}
 
             <button

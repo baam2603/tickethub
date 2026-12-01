@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { EventStatus } from "@tickethub/shared";
+import type { OrganizerEventItem } from "../domain/organizer.types";
 import {
   fetchOrganizerEvents,
   submitOrganizerEventForApproval,
@@ -33,6 +34,8 @@ export function useOrganizerEventsScreen() {
     Number.isFinite(queryPage) && queryPage > 0 ? queryPage : 1,
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  const [promotingEvent, setPromotingEvent] =
+    useState<OrganizerEventItem | null>(null);
 
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const menuContainerRef = useRef<HTMLDivElement>(null);
@@ -267,6 +270,8 @@ export function useOrganizerEventsScreen() {
     refetch: () => void eventsQuery.refetch(),
     actionError,
     setActionError,
+    promotingEvent,
+    setPromotingEvent,
     searchInput,
     setSearchInput,
     selectedStatus,

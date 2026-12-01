@@ -1,3 +1,4 @@
+import type { IpnDecision } from "./ipn-decision";
 import type {
   PaymentOrder,
   PaymentTransaction,
@@ -124,4 +125,14 @@ export interface PaymentQueryPort {
 /** Thong bao sau commit cho context Event (xoa cache, phat SSE). */
 export interface SettlementNotifier {
   orderSettled(impact: SettlementImpact, paid: boolean): Promise<void>;
+}
+
+/** Cong xu ly thanh toan quang ba su kien khi ma giao dich co tien to PROMO. */
+export interface PromotionIpnSettler {
+  settlePromotionCallback(input: {
+    transactionRef: string;
+    amountVnd: number;
+    success: boolean;
+    providerTransactionId: string | null;
+  }): Promise<IpnDecision>;
 }

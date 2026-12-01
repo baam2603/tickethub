@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { formatVnd } from "@/shared/lib/format-vi";
+import {
+  trackPromotionClick,
+  trackPromotionImpression,
+} from "../api/public-events";
 import type { EventCard } from "../domain/event-discovery";
 import { formatEventDateTime } from "../domain/event-format";
 import { EventPoster } from "./event-poster";
@@ -29,8 +33,11 @@ function usePrefersReducedMotion() {
 export function SpotlightHero({ events }: { events: EventCard[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const seenPromotions = useRef(new Set<string>());
   const reducedMotion = usePrefersReducedMotion();
   const count = events.length;
+  const active = count > 0 ? events[index % count] : undefined;
+  const activePromoId = active?.spotlightPromotionId ?? null;
 
   useEffect(() => {
     if (paused || reducedMotion || count < 2) return;
@@ -38,9 +45,22 @@ export function SpotlightHero({ events }: { events: EventCard[] }) {
     return () => clearInterval(timer);
   }, [paused, reducedMotion, count]);
 
-  if (count === 0) return null;
+  useEffect(() => {
+    if (!activePromoId || seenPromotions.current.has(activePromoId)) return;
+    seenPromotions.current.add(activePromoId);
+    trackPromotionImpression(activePromoId);
+  }, [activePromoId]);
 
-  const active = events[index % count];
+  if (!active) return null;
+
+  const badgeLabel = active.spotlightPromotionId
+    ? "Tài trợ"
+    : active.isHot
+      ? "Đang hot"
+      : "Nổi bật";
+  const badgeClass = active.spotlightPromotionId
+    ? "bg-primary text-primary-foreground"
+    : "bg-white/15 backdrop-blur-sm";
 
   return (
     <section
@@ -72,8 +92,10 @@ export function SpotlightHero({ events }: { events: EventCard[] }) {
 
       <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 pt-28 pb-10 sm:pb-12 min-h-[560px] flex flex-col justify-end">
         <div className="max-w-md" aria-live={paused ? "polite" : "off"}>
-          <span className="inline-flex h-6 items-center rounded-full bg-white/15 px-3 text-xs leading-[normal] font-bold backdrop-blur-sm">
-            Nổi bật
+          <span
+            className={`inline-flex h-6 items-center rounded-full px-3 text-xs leading-[normal] font-bold ${badgeClass}`}
+          >
+            {badgeLabel}
           </span>
           <h2 className="mt-3 text-3xl sm:text-[44px] font-extrabold leading-[1.1] tracking-tight [text-shadow:0_2px_12px_rgba(0,0,0,0.45)]">
             {active.title}
@@ -86,6 +108,11 @@ export function SpotlightHero({ events }: { events: EventCard[] }) {
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <Link
               href={`/events/${active.slug}`}
+              onClick={() => {
+                if (active.spotlightPromotionId) {
+                  trackPromotionClick(active.spotlightPromotionId);
+                }
+              }}
               className="inline-flex h-11 items-center gap-2 rounded-full bg-primary pl-7 pr-6 text-[15px] leading-[normal] font-semibold text-white hover:bg-primary-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-surface-dark"
             >
               Xem sự kiện <ArrowRight className="size-4 shrink-0" />
