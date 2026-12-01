@@ -75,8 +75,15 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1796126400000,
-      "tag": "0010_reconcile_exhausted_refunds",
+      "when": 1796117932300,
+      "tag": "0010_event_favorites",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796126400001,
+      "tag": "0011_reconcile_exhausted_refunds",
       "breakpoints": true
     }
   ]

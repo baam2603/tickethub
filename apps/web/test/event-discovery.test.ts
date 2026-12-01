@@ -6,6 +6,7 @@ import {
   dateFilterOptions,
   filterEventCards,
   toEventCards,
+  toggleFavoriteId,
   type EventCard,
 } from "../src/features/event/domain/event-discovery.ts";
 
@@ -140,5 +141,21 @@ describe("Event discovery: filters", () => {
         ),
       );
     }
+  });
+
+  test("filters saved events only and toggles favorite ids cleanly", () => {
+    const saved = new Set(["t7", "nam-moi"]);
+    assert.deepEqual(
+      slugs(
+        filterEventCards(
+          cards,
+          { ...all, savedOnly: true, savedIds: saved },
+          FRIDAY,
+        ),
+      ),
+      ["t7", "nam-moi"],
+    );
+    assert.deepEqual(toggleFavoriteId(["a", "b"], "c"), ["c", "a", "b"]);
+    assert.deepEqual(toggleFavoriteId(["a", "b"], "a"), ["b"]);
   });
 });

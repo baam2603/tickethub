@@ -77,6 +77,15 @@ const plain = (text: string) =>
     .replace(/đ/gi, "d")
     .toLowerCase();
 
+export function toggleFavoriteId(
+  ids: readonly string[],
+  eventId: string,
+): string[] {
+  return ids.includes(eventId)
+    ? ids.filter((id) => id !== eventId)
+    : [eventId, ...ids];
+}
+
 export function filterEventCards(
   cards: EventCard[],
   filter: {
@@ -84,12 +93,15 @@ export function filterEventCards(
     city: string | null;
     date: DateFilter;
     query: string;
+    savedOnly?: boolean;
+    savedIds?: ReadonlySet<string>;
   },
   now: number,
 ): EventCard[] {
   const query = plain(filter.query.trim());
   const weekend = filter.date === "WEEKEND" ? weekendDays(now) : [];
   return cards.filter((card) => {
+    if (filter.savedOnly && !filter.savedIds?.has(card.id)) return false;
     if (filter.category !== "ALL" && card.category !== filter.category) {
       return false;
     }

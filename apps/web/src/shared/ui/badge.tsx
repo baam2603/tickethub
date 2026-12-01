@@ -4,7 +4,7 @@ import { cn } from "@/shared/lib/utils";
 import { Slot } from "radix-ui";
 
 const badgeVariants = cva(
-  "inline-flex h-7 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-3 text-[13px] font-semibold whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "inline-flex h-7 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-3 text-[13px] leading-[normal] font-semibold whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3!",
   {
     variants: {
       variant: {

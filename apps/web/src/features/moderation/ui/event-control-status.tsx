@@ -3,7 +3,7 @@ export function EventControlStatus({ status }: { status: string }) {
   const published = status === "PUBLISHED";
   return (
     <span
-      className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+      className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs leading-[normal] font-semibold ${
         suspended
           ? "bg-destructive/10 text-destructive"
           : published

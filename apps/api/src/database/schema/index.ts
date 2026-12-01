@@ -29,3 +29,5 @@ export * from "./admin-settlement-exports";
 export * from "./reconciliation-cases";
 
 export * from "./reconciliation-reports";
+
+export * from "./event-favorites";

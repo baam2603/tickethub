@@ -132,7 +132,7 @@ export function CheckoutDrawer({
             <div className="flex gap-2">
               <Link
                 href={isAdmin ? "/admin" : "/organizer/events"}
-                className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-foreground px-4 text-[13px] font-semibold text-background transition-colors hover:bg-foreground/90 motion-reduce:transition-none"
+                className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-foreground px-4 text-[13px] leading-[normal] font-semibold text-background transition-colors hover:bg-foreground/90 motion-reduce:transition-none"
               >
                 {isAdmin ? "Về Quản trị" : "Về Sự kiện"}
               </Link>

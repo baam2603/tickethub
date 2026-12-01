@@ -47,7 +47,7 @@ export function AccountMenu({
     return (
       <Link
         href="/auth"
-        className="flex h-11 items-center rounded-full bg-primary px-6 text-[15px] font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary-strong max-[359px]:px-3 max-[359px]:text-[13px]"
+        className="flex h-11 items-center rounded-full bg-primary px-6 text-[15px] leading-[normal] font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary-strong max-[359px]:px-3 max-[359px]:text-[13px]"
       >
         Đăng nhập
       </Link>

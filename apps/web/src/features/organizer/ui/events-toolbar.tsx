@@ -126,7 +126,7 @@ export function EventsToolbar({ vm }: { vm: OrganizerEventsScreen }) {
           </span>
 
           {searchInput && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-fill px-3 py-1 text-[13px] text-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-fill px-3 py-1 text-[13px] leading-[normal] text-foreground">
               &quot;{searchInput}&quot;
               <button
                 type="button"
@@ -140,7 +140,7 @@ export function EventsToolbar({ vm }: { vm: OrganizerEventsScreen }) {
           )}
 
           {selectedStatus !== "ALL" && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-fill px-3 py-1 text-[13px] text-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-fill px-3 py-1 text-[13px] leading-[normal] text-foreground">
               {selectedStatus === "ACTION_REQUIRED"
                 ? "Cần xử lý"
                 : STATUS_SELECT_OPTIONS.find((s) => s.value === selectedStatus)
@@ -160,7 +160,7 @@ export function EventsToolbar({ vm }: { vm: OrganizerEventsScreen }) {
           )}
 
           {selectedCity !== "ALL" && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-fill px-3 py-1 text-[13px] text-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-fill px-3 py-1 text-[13px] leading-[normal] text-foreground">
               {selectedCity}
               <button
                 type="button"
@@ -177,7 +177,7 @@ export function EventsToolbar({ vm }: { vm: OrganizerEventsScreen }) {
           )}
 
           {(fromDate || toDate) && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-fill px-3 py-1 text-[13px] text-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-fill px-3 py-1 text-[13px] leading-[normal] text-foreground">
               {fromDate ? formatDateVi(fromDate) : "..."} -{" "}
               {toDate ? formatDateVi(toDate) : "..."}
               <button

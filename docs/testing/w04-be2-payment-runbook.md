@@ -11,7 +11,7 @@ mỗi giờ, quá 7 ngày thì chuyển xử lý tay (`REFUND_PENDING_MANUAL_REV
 Tài liệu VNPay không nói lệnh hoàn được nhận trả mã nào, cũng không bảo đảm QueryDR trả lại
 `vnp_OrderInfo` của lệnh hoàn một phần: phải kiểm tra hai điểm này trên Sandbox thật trước khi bật.
 
-Khi lỗi kết nối chắc chắn xảy ra trước khi VNPay nhận lệnh, worker thử lại với thời gian chờ tăng dần. Hết ba lần thử, cả tác vụ outbox và khoản hoàn chuyển `FAILED` và worker tạo audit `VNPAY_REFUND_MANUAL_REVIEW`. Người mua thấy **Hoàn tiền thất bại** ở chi tiết đơn. Khoản có kết quả chưa rõ vẫn đi theo QueryDR và giữ trạng thái `PROCESSING` để đối soát an toàn. Migration `0010_reconcile_exhausted_refunds` đồng bộ trạng thái các khoản cũ hết lượt thử với lỗi `VNPay unreachable`.
+Khi lỗi kết nối chắc chắn xảy ra trước khi VNPay nhận lệnh, worker thử lại với thời gian chờ tăng dần. Hết ba lần thử, cả tác vụ outbox và khoản hoàn chuyển `FAILED` và worker tạo audit `VNPAY_REFUND_MANUAL_REVIEW`. Người mua thấy **Hoàn tiền thất bại** ở chi tiết đơn. Khoản có kết quả chưa rõ vẫn đi theo QueryDR và giữ trạng thái `PROCESSING` để đối soát an toàn. Migration `0011_reconcile_exhausted_refunds` đồng bộ trạng thái các khoản cũ hết lượt thử với lỗi `VNPay unreachable`.
 
 Vé đã check-in, ngoài thời hạn hoặc không còn số tiền có thể hoàn trả HTTP 422 trước khi thu hồi vé. Chỉ dùng trạng thái `COMPLETED` của khoản hoàn để xác nhận VNPay đã hoàn tiền.
 

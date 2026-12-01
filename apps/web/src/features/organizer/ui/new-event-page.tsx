@@ -601,7 +601,7 @@ export function CreateEventWizardPage() {
         </h1>
         <Link
           href="/organizer/events"
-          className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-[15px] font-semibold text-foreground/80 transition-colors hover:bg-fill hover:text-foreground motion-reduce:transition-none"
+          className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-[15px] leading-[normal] font-semibold text-foreground/80 transition-colors hover:bg-fill hover:text-foreground motion-reduce:transition-none"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
           <span>Danh sách</span>

@@ -383,7 +383,7 @@ export function EventsTableViews({ vm }: { vm: OrganizerEventsScreen }) {
                     {/* Trạng thái */}
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold ${displayStatus.badgeClass}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] leading-[normal] font-semibold ${displayStatus.badgeClass}`}
                       >
                         <StatusIcon
                           className="size-3.5 shrink-0"
