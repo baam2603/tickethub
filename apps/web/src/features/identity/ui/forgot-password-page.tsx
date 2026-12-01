@@ -141,7 +141,7 @@ export function ForgotPasswordPage() {
             </Button>
             <Link
               href="/login"
-              className="flex min-h-11 items-center justify-center rounded-full text-[15px] font-semibold text-foreground/80 transition-colors hover:bg-fill hover:text-foreground motion-reduce:transition-none"
+              className="flex min-h-11 items-center justify-center rounded-full text-[15px] leading-[normal] font-semibold text-foreground/80 transition-colors hover:bg-fill hover:text-foreground motion-reduce:transition-none"
             >
               Quay lại đăng nhập
             </Link>

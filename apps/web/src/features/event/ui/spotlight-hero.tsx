@@ -72,7 +72,7 @@ export function SpotlightHero({ events }: { events: EventCard[] }) {
 
       <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 pt-28 pb-10 sm:pb-12 min-h-[560px] flex flex-col justify-end">
         <div className="max-w-md" aria-live={paused ? "polite" : "off"}>
-          <span className="inline-flex h-6 items-center rounded-full bg-white/15 px-3 text-xs font-bold backdrop-blur-sm">
+          <span className="inline-flex h-6 items-center rounded-full bg-white/15 px-3 text-xs leading-[normal] font-bold backdrop-blur-sm">
             Nổi bật
           </span>
           <h2 className="mt-3 text-3xl sm:text-[44px] font-extrabold leading-[1.1] tracking-tight [text-shadow:0_2px_12px_rgba(0,0,0,0.45)]">
@@ -86,9 +86,9 @@ export function SpotlightHero({ events }: { events: EventCard[] }) {
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <Link
               href={`/events/${active.slug}`}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-7 text-sm font-bold text-white hover:bg-primary-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-surface-dark"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-primary pl-7 pr-6 text-[15px] leading-[normal] font-semibold text-white hover:bg-primary-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-surface-dark"
             >
-              Xem sự kiện <ArrowRight className="size-4" />
+              Xem sự kiện <ArrowRight className="size-4 shrink-0" />
             </Link>
             {active.minPrice !== null && (
               <p className="text-sm text-slate-200">

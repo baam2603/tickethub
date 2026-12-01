@@ -21,7 +21,7 @@ export function FavoriteEventButton({ eventId }: { eventId: string }) {
       aria-pressed={isSaved}
       aria-label={isSaved ? "Bỏ lưu sự kiện" : "Lưu sự kiện"}
       className={cn(
-        "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 motion-reduce:transition-none",
+        "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] leading-[normal] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 motion-reduce:transition-none",
         isSaved
           ? "bg-primary text-primary-foreground hover:bg-primary-strong"
           : "bg-background/12 text-background hover:bg-background/20",
@@ -31,9 +31,7 @@ export function FavoriteEventButton({ eventId }: { eventId: string }) {
         aria-hidden="true"
         className={cn("size-4 shrink-0", isSaved && "fill-current")}
       />
-      <span className="leading-none translate-y-px">
-        {isSaved ? "Đã lưu" : "Lưu sự kiện"}
-      </span>
+      <span>{isSaved ? "Đã lưu" : "Lưu sự kiện"}</span>
     </button>
   );
 }

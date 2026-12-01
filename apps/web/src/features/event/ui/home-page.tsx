@@ -290,7 +290,7 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
               type="button"
               onClick={() => replaceUrl(selectedCategory, "")}
               aria-label="Xóa tìm kiếm"
-              className="inline-flex h-6 items-center gap-1 rounded-full border border-border px-2 text-xs font-medium text-foreground hover:bg-muted cursor-pointer"
+              className="inline-flex h-6 items-center gap-1 rounded-full border border-border px-2 text-xs leading-[normal] font-medium text-foreground hover:bg-muted cursor-pointer"
             >
               Xóa <X className="size-3" />
             </button>
@@ -351,7 +351,7 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
                 key={genre.code}
                 type="button"
                 onClick={() => setSelectedCategory(genre.code)}
-                className={`h-11 px-4 rounded-full text-[15px] font-semibold outline-none transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-reduce:transition-none ${
+                className={`inline-flex h-11 items-center justify-center px-4 rounded-full text-[15px] leading-[normal] font-semibold outline-none transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-reduce:transition-none ${
                   isActive
                     ? "bg-foreground text-background shadow-md"
                     : "bg-background text-foreground shadow-md ring-1 ring-inset ring-control-border hover:bg-muted"
@@ -367,7 +367,7 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
               type="button"
               onClick={() => setSavedOnly((v) => !v)}
               aria-pressed={savedOnly}
-              className={`h-11 px-4 rounded-full text-[15px] font-semibold outline-none inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-reduce:transition-none ${
+              className={`h-11 px-4 rounded-full text-[15px] leading-[normal] font-semibold outline-none inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-reduce:transition-none ${
                 savedOnly
                   ? "bg-foreground text-background shadow-md"
                   : "bg-background text-foreground shadow-md ring-1 ring-inset ring-control-border hover:bg-muted"
@@ -623,7 +623,7 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
             <button
               type="button"
               onClick={() => setAlertSubscribed(true)}
-              className="rounded-[8px] bg-[#141d23] hover:bg-[#2b343a] px-5 py-2.5 text-[13px] font-semibold text-white transition-colors shrink-0"
+              className="inline-flex items-center justify-center rounded-[8px] bg-[#141d23] hover:bg-[#2b343a] px-5 py-2.5 text-[13px] leading-[normal] font-semibold text-white transition-colors shrink-0"
             >
               {alertSubscribed ? "Đã đăng ký" : "Đăng ký nhận tin"}
             </button>

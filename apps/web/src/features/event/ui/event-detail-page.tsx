@@ -93,7 +93,7 @@ export function EventDetailPage({ event }: { event: PublicEvent }) {
         <div className="mx-auto grid max-w-252 grid-cols-[minmax(0,1fr)] items-center gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="inline-flex h-6 items-center rounded-full bg-background/12 px-3 text-[13px] font-semibold text-background/90">
+              <span className="inline-flex h-6 items-center rounded-full bg-background/12 px-3 text-[13px] leading-[normal] font-semibold text-background/90">
                 {event.category} · {event.city}
               </span>
               <FavoriteEventButton eventId={event.id} />
