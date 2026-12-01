@@ -3,6 +3,7 @@
 import { Suspense } from "react";
 import { QueryProvider } from "@/shared/providers/query-provider";
 
+import { EventPromotionDialog } from "./event-promotion-dialog";
 import { EventsHeader } from "./events-header";
 import { EventsSummaryStrip } from "./events-summary-strip";
 import { EventsToolbar } from "./events-toolbar";
@@ -18,6 +19,11 @@ function OrganizerEventsContent() {
       <EventsSummaryStrip vm={vm} />
       <EventsToolbar vm={vm} />
       <EventsTableViews vm={vm} />
+      <EventPromotionDialog
+        key={vm.promotingEvent?.id ?? "closed"}
+        event={vm.promotingEvent}
+        onClose={() => vm.setPromotingEvent(null)}
+      />
     </div>
   );
 }

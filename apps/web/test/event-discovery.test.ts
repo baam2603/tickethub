@@ -6,6 +6,7 @@ import {
   dateFilterOptions,
   filterEventCards,
   toEventCards,
+  toOrderedEventCards,
   toggleFavoriteId,
   type EventCard,
 } from "../src/features/event/domain/event-discovery.ts";
@@ -157,5 +158,64 @@ describe("Event discovery: filters", () => {
     );
     assert.deepEqual(toggleFavoriteId(["a", "b"], "c"), ["c", "a", "b"]);
     assert.deepEqual(toggleFavoriteId(["a", "b"], "a"), ["b"]);
+  });
+
+  test("preserves server discovery order and promotion metadata via toOrderedEventCards", () => {
+    const ordered = toOrderedEventCards(
+      [
+        {
+          id: "e-promo",
+          slug: "promo-later",
+          title: "Sponsored",
+          description: "",
+          category: "Âm nhạc",
+          bannerUrl: "",
+          venueName: "A",
+          venueAddress: "A",
+          city: "Hà Nội",
+          startTime: "2026-12-20T13:00:00.000Z",
+          endTime: "2026-12-20T16:00:00.000Z",
+          gateOpeningTime: "2026-12-20T12:00:00.000Z",
+          mapKey: null,
+          ticketTypes: [],
+          hotScore: 42,
+          isHot: false,
+          spotlightPromotionId: "11111111-1111-4111-8111-111111111111",
+          featuredPromotionId: null,
+        },
+        {
+          id: "e-hot",
+          slug: "hot-earlier",
+          title: "Hot",
+          description: "",
+          category: "Thể thao",
+          bannerUrl: "",
+          venueName: "B",
+          venueAddress: "B",
+          city: "Hà Nội",
+          startTime: "2026-12-01T13:00:00.000Z",
+          endTime: "2026-12-01T16:00:00.000Z",
+          gateOpeningTime: "2026-12-01T12:00:00.000Z",
+          mapKey: null,
+          ticketTypes: [],
+          hotScore: 88.5,
+          isHot: true,
+          spotlightPromotionId: null,
+          featuredPromotionId: "22222222-2222-4222-8222-222222222222",
+        },
+      ],
+      FRIDAY,
+    );
+    assert.deepEqual(slugs(ordered), ["promo-later", "hot-earlier"]);
+    assert.equal(
+      ordered[0]?.spotlightPromotionId,
+      "11111111-1111-4111-8111-111111111111",
+    );
+    assert.equal(ordered[1]?.isHot, true);
+    assert.equal(ordered[1]?.hotScore, 88.5);
+    assert.equal(
+      ordered[1]?.featuredPromotionId,
+      "22222222-2222-4222-8222-222222222222",
+    );
   });
 });

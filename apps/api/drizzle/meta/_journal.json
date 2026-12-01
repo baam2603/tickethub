@@ -78,6 +78,13 @@
       "when": 1796117932300,
       "tag": "0010_event_favorites",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796127128079,
+      "tag": "0011_cute_ikaris",
+      "breakpoints": true
     }
   ]
 }

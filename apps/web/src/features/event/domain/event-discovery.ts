@@ -26,6 +26,31 @@ export interface EventCard {
   city: string;
   bannerUrl: string;
   minPrice: number | null;
+  hotScore?: number;
+  isHot?: boolean;
+  spotlightPromotionId?: string | null;
+  featuredPromotionId?: string | null;
+}
+
+function mapEventCard(event: PublicEvent): EventCard {
+  return {
+    id: event.id,
+    slug: event.slug,
+    title: event.title,
+    category: categoryCode(event.category),
+    startTime: event.startTime,
+    endTime: event.endTime,
+    venueName: event.venueName,
+    city: event.city,
+    bannerUrl: event.bannerUrl,
+    minPrice: event.ticketTypes.length
+      ? Math.min(...event.ticketTypes.map((type) => type.price))
+      : null,
+    hotScore: event.hotScore,
+    isHot: event.isHot,
+    spotlightPromotionId: event.spotlightPromotionId ?? null,
+    featuredPromotionId: event.featuredPromotionId ?? null,
+  };
 }
 
 /** Su kien con dien ra, sap theo ngay dien gan nhat. */
@@ -33,20 +58,17 @@ export function toEventCards(events: PublicEvent[], now: number): EventCard[] {
   return events
     .filter((event) => Date.parse(event.endTime) > now)
     .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))
-    .map((event) => ({
-      id: event.id,
-      slug: event.slug,
-      title: event.title,
-      category: categoryCode(event.category),
-      startTime: event.startTime,
-      endTime: event.endTime,
-      venueName: event.venueName,
-      city: event.city,
-      bannerUrl: event.bannerUrl,
-      minPrice: event.ticketTypes.length
-        ? Math.min(...event.ticketTypes.map((type) => type.price))
-        : null,
-    }));
+    .map(mapEventCard);
+}
+
+/** Giu nguyen thu tu xep hang tu may chu cho Spotlight va Noi bat. */
+export function toOrderedEventCards(
+  events: PublicEvent[],
+  now: number,
+): EventCard[] {
+  return events
+    .filter((event) => Date.parse(event.endTime) > now)
+    .map(mapEventCard);
 }
 
 export type DateFilter = "ALL" | "WEEKEND" | `${number}-${number}`;

@@ -39,6 +39,7 @@ const STANDARD_FILES = [
     "events-summary-strip",
     "events-toolbar",
     "events-table-views",
+    "event-promotion-dialog",
     "new-event-page",
   ].map((name) => `features/organizer/ui/${name}.tsx`),
   "features/event/ui/event-detail-page.tsx",

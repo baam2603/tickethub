@@ -1,6 +1,19 @@
-import { PublicEventSchema, type PublicEvent } from "@tickethub/shared";
+import {
+  HomepageDiscoverySchema,
+  PublicEventSchema,
+  type HomepageDiscovery,
+  type PublicEvent,
+} from "@tickethub/shared";
 
 const LOAD_ERROR = "Không tải được sự kiện. Vui lòng thử lại.";
+
+function apiBase(): string {
+  return (
+    process.env.API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://localhost:4000/api/v1"
+  );
+}
 
 /** Goi API cong khai; null khi 404, moi loi khac thanh mot thong diep chung. */
 async function read<T>(
@@ -8,10 +21,7 @@ async function read<T>(
   parse: (data: unknown) => T,
 ): Promise<T | null> {
   // Doc luc goi: API_URL chi co o may chu, trinh duyet dung NEXT_PUBLIC_API_URL.
-  const base =
-    process.env.API_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:4000/api/v1";
+  const base = apiBase();
   try {
     const response = await fetch(`${base}${path}`, {
       cache: "no-store",
@@ -48,4 +58,39 @@ export async function fetchPublicEvents(): Promise<PublicEvent[]> {
   });
   if (!events) throw new Error(LOAD_ERROR);
   return events;
+}
+
+/** Lay du lieu Spotlight, Noi bat trang dau kem diem do hot; tu dong lui ve list thuong neu 404. */
+export async function fetchHomepageDiscovery(): Promise<HomepageDiscovery> {
+  const discovery = await read("/events/discovery", (data) =>
+    HomepageDiscoverySchema.parse(data),
+  );
+  if (discovery) return discovery;
+  const fallback = await fetchPublicEvents();
+  return {
+    spotlight: fallback.slice(0, 5),
+    featured: fallback.slice(0, 4),
+    items: fallback,
+  };
+}
+
+function sendPromotionBeacon(
+  promotionId: string,
+  kind: "impression" | "click",
+): void {
+  if (!promotionId) return;
+  const base =
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+  void fetch(`${base}/promotions/${encodeURIComponent(promotionId)}/${kind}`, {
+    method: "POST",
+    keepalive: true,
+  }).catch(() => {});
+}
+
+export function trackPromotionImpression(promotionId: string): void {
+  sendPromotionBeacon(promotionId, "impression");
+}
+
+export function trackPromotionClick(promotionId: string): void {
+  sendPromotionBeacon(promotionId, "click");
 }

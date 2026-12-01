@@ -474,6 +474,45 @@ CREATE INDEX idx_event_favorites_user_created ON event_favorites(user_id, create
 CREATE INDEX idx_event_favorites_event ON event_favorites(event_id);
 ```
 
+### event_promotions
+
+Lưu các chiến dịch quảng bá trả phí theo cơ chế định giá động và đấu thầu vị trí ưu tiên trên Spotlight đầu trang hoặc mục Nổi bật trang đầu.
+
+| Cột                           | Kiểu         | Ràng buộc                                                    | Diễn giải                                                                     |
+| :---------------------------- | :----------- | :----------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| id                            | UUID         | PRIMARY KEY DEFAULT gen_random_uuid()                        | Khóa chính                                                                    |
+| event_id                      | UUID         | NOT NULL REFERENCES events(id) ON DELETE CASCADE             | Sự kiện được quảng bá                                                         |
+| organizer_id                  | UUID         | NOT NULL REFERENCES organizer_profiles(id) ON DELETE CASCADE | Ban tổ chức sở hữu chiến dịch                                                 |
+| placement                     | VARCHAR(32)  | NOT NULL                                                     | Vị trí hiển thị (`SPOTLIGHT_HERO` / `HOMEPAGE_FEATURED`)                      |
+| duration_days                 | INT          | NOT NULL                                                     | Thời lượng chiến dịch (`3` / `7` / `14` ngày)                                 |
+| base_price_vnd                | INT          | NOT NULL                                                     | Giá gốc mỗi ngày trước hệ số biến động                                        |
+| surge_multiplier_bps          | INT          | NOT NULL                                                     | Hệ số biến động theo cung cầu tính theo bps (10000 = 1.0x)                    |
+| dynamic_floor_per_day_vnd     | INT          | NOT NULL                                                     | Giá sàn tối thiểu mỗi ngày tại thời điểm báo giá                              |
+| bid_per_day_vnd               | INT          | NOT NULL                                                     | Giá thầu mỗi ngày Ban tổ chức cam kết trả                                     |
+| total_amount_vnd              | INT          | NOT NULL                                                     | Tổng thanh toán cho chiến dịch qua VNPay                                      |
+| pending_boost_bid_per_day_vnd | INT          | NULL                                                         | Giá thầu mới đang chờ xác nhận thanh toán nâng giá                            |
+| pending_boost_amount_vnd      | INT          | NULL                                                         | Số tiền chênh lệch đang chờ xác nhận nâng giá                                 |
+| is_pinned_top                 | BOOLEAN      | NOT NULL DEFAULT false                                       | Cờ khóa vị trí #1 trong khung ngày                                            |
+| status                        | VARCHAR(32)  | NOT NULL DEFAULT 'PENDING_PAYMENT'                           | `PENDING_PAYMENT`, `ACTIVE`, `SCHEDULED`, `EXPIRED`, `CANCELLED`, `SUSPENDED` |
+| starts_at                     | TIMESTAMPTZ  | NOT NULL                                                     | Thời điểm bắt đầu hiệu lực quảng bá                                           |
+| ends_at                       | TIMESTAMPTZ  | NOT NULL                                                     | Thời điểm hết hạn quảng bá                                                    |
+| vnpay_txn_ref                 | VARCHAR(100) | NOT NULL UNIQUE                                              | Mã tham chiếu giao dịch VNPay (`PROMO*` / `PROMOB*`)                          |
+| vnpay_transaction_no          | VARCHAR(100) | NULL                                                         | Mã giao dịch đối soát từ VNPay                                                |
+| quote_expires_at              | TIMESTAMPTZ  | NOT NULL                                                     | Hạn hiệu lực 15 phút của báo giá                                              |
+| impressions                   | INT          | NOT NULL DEFAULT 0                                           | Tổng lượt hiển thị đã đồng bộ từ Redis                                        |
+| clicks                        | INT          | NOT NULL DEFAULT 0                                           | Tổng lượt nhấp đã đồng bộ từ Redis                                            |
+| paid_at                       | TIMESTAMPTZ  | NULL                                                         | Thời điểm xác nhận thanh toán thành công                                      |
+| created_at                    | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                       | Thời điểm khởi tạo                                                            |
+| updated_at                    | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                       | Thời điểm cập nhật gần nhất                                                   |
+
+Chỉ mục:
+
+```sql
+CREATE INDEX idx_event_promotions_placement_status_window ON event_promotions(placement, status, starts_at, ends_at);
+CREATE INDEX idx_event_promotions_event_id ON event_promotions(event_id);
+CREATE INDEX idx_event_promotions_organizer_id ON event_promotions(organizer_id);
+```
+
 ### ticket_types
 
 Phân hạng vé, định giá và kiểm soát số lượng phát hành.

@@ -16,6 +16,7 @@ import type {
   IpnTransaction,
   IpnUnitOfWork,
   PaymentQueryPort,
+  PromotionIpnSettler,
   SettlementNotifier,
 } from "../domain/payment.ports";
 
@@ -30,6 +31,7 @@ export class ProcessVnpayIpnUseCase {
     private readonly query: PaymentQueryPort,
     private readonly unitOfWork: IpnUnitOfWork,
     private readonly notifier?: SettlementNotifier,
+    private readonly promotionSettler?: PromotionIpnSettler,
   ) {}
 
   async process(params: VnpayParams): Promise<IpnDecision> {
@@ -51,6 +53,23 @@ export class ProcessVnpayIpnUseCase {
     transactionRef: string,
     success: boolean,
   ): Promise<IpnDecision> {
+    if (transactionRef.startsWith("PROMO") && this.promotionSettler) {
+      const rawAmount = Number(params.vnp_Amount);
+      if (
+        !Number.isSafeInteger(rawAmount) ||
+        rawAmount <= 0 ||
+        rawAmount % 100 !== 0
+      ) {
+        return "AMOUNT_MISMATCH";
+      }
+      return this.promotionSettler.settlePromotionCallback({
+        transactionRef,
+        amountVnd: rawAmount / 100,
+        success,
+        providerTransactionId: params.vnp_TransactionNo ?? null,
+      });
+    }
+
     // Giao dich do Backend tao truoc khi thanh toan
     const existing = await this.query.findVnpayTransactionByRef(transactionRef);
     if (!existing) return "ORDER_NOT_FOUND";

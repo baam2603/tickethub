@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useMemo } from "react";
+import { Suspense, useEffect, useRef, useState, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -9,9 +9,14 @@ import type { PublicEvent } from "@tickethub/shared";
 import { formatVnd } from "@/shared/lib/format-vi";
 import { CustomSelect, type SelectOption } from "@/shared/ui/custom-select";
 import {
+  trackPromotionClick,
+  trackPromotionImpression,
+} from "../api/public-events";
+import {
   dateFilterOptions,
   filterEventCards,
   toEventCards,
+  toOrderedEventCards,
   type CategoryCode,
   type DateFilter,
   type EventCard,
@@ -84,13 +89,37 @@ function EventGridCard({
   isSaved,
   pending,
   onToggleSave,
+  showBadge = false,
 }: {
   event: EventCard;
   canFavorite: boolean;
   isSaved: boolean;
   pending: boolean;
   onToggleSave: (id: string) => void;
+  showBadge?: boolean;
 }) {
+  const promoId = showBadge ? (event.featuredPromotionId ?? null) : null;
+  const trackedRef = useRef(false);
+
+  useEffect(() => {
+    if (!promoId || trackedRef.current) return;
+    trackedRef.current = true;
+    trackPromotionImpression(promoId);
+  }, [promoId]);
+
+  const cardBadge = promoId
+    ? { label: "Tài trợ", cls: "bg-primary text-primary-foreground" }
+    : showBadge && event.isHot
+      ? {
+          label: "Đang hot",
+          cls: "bg-surface-dark/80 text-white backdrop-blur-sm",
+        }
+      : null;
+
+  const handleCardClick = () => {
+    if (promoId) trackPromotionClick(promoId);
+  };
+
   return (
     <div className="group relative flex flex-col">
       <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[16px] bg-[#eff1f2]">
@@ -98,6 +127,7 @@ function EventGridCard({
           href={`/events/${event.slug}`}
           prefetch={false}
           aria-label={event.title}
+          onClick={handleCardClick}
           className="block h-full w-full"
         >
           <EventPoster
@@ -106,6 +136,14 @@ function EventGridCard({
             labeled
           />
         </Link>
+
+        {cardBadge && (
+          <span
+            className={`pointer-events-none absolute top-3 left-3 inline-flex h-6 items-center rounded-full px-2.5 text-[11px] leading-[normal] font-semibold ${cardBadge.cls}`}
+          >
+            {cardBadge.label}
+          </span>
+        )}
 
         {canFavorite && (
           <button
@@ -124,6 +162,7 @@ function EventGridCard({
       <Link
         href={`/events/${event.slug}`}
         prefetch={false}
+        onClick={handleCardClick}
         className="pt-2 flex flex-col"
       >
         <h3 className="text-[14px] font-bold leading-[1.35] text-[#141d23] truncate group-hover:text-primary transition-colors">
@@ -157,21 +196,49 @@ function dateLabel(filter: DateFilter, now: number): string {
   return `Tháng ${month}${suffix}`;
 }
 
-export function HomePage({ events }: { events: PublicEvent[] }) {
+export function HomePage({
+  events,
+  spotlight,
+  featured,
+}: {
+  events: PublicEvent[];
+  spotlight?: PublicEvent[];
+  featured?: PublicEvent[];
+}) {
   const [now] = useState(() => Date.now());
   const cards = useMemo(() => toEventCards(events, now), [events, now]);
+  const spotlightCards = useMemo(
+    () =>
+      spotlight?.length
+        ? toOrderedEventCards(spotlight, now)
+        : cards.slice(0, HERO_COUNT),
+    [spotlight, cards, now],
+  );
+  const featuredCards = useMemo(
+    () =>
+      featured?.length ? toOrderedEventCards(featured, now).slice(0, 4) : [],
+    [featured, now],
+  );
 
   return (
     <div className="bg-checkout-page pb-14">
-      <SpotlightHero events={cards.slice(0, HERO_COUNT)} />
+      <SpotlightHero events={spotlightCards} />
       <Suspense fallback={<div className="min-h-56" />}>
-        <HomeContent cards={cards} now={now} />
+        <HomeContent cards={cards} featuredCards={featuredCards} now={now} />
       </Suspense>
     </div>
   );
 }
 
-function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
+function HomeContent({
+  cards,
+  featuredCards,
+  now,
+}: {
+  cards: EventCard[];
+  featuredCards: EventCard[];
+  now: number;
+}) {
   const searchParams = useSearchParams();
   const rawCategory = searchParams.get("category");
   // Tu khoa tim kiem nam tren URL (?q=) vi o tim kiem nam o header
@@ -260,11 +327,21 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
     ],
   );
 
+  const isDefaultView =
+    selectedCategory === "ALL" &&
+    selectedCity === null &&
+    selectedDate === "ALL" &&
+    !searchQuery.trim() &&
+    !(isBuyer && savedOnly);
+
   const trendingEvents = useMemo(() => {
+    if (isDefaultView && featuredCards.length > 0) {
+      return featuredCards;
+    }
     const onBanner = new Set(cards.slice(0, HERO_COUNT).map((c) => c.id));
     const next = filteredPool.filter((c) => !onBanner.has(c.id));
     return (next.length > 0 ? next : filteredPool).slice(0, 4);
-  }, [cards, filteredPool]);
+  }, [isDefaultView, featuredCards, cards, filteredPool]);
 
   const byCategory = (category: CategoryCode) =>
     filteredPool.filter((c) => c.category === category).slice(0, 4);
@@ -446,6 +523,7 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
                         isSaved={savedSet.has(ev.id)}
                         pending={isPendingFor(ev.id)}
                         onToggleSave={toggleFavorite}
+                        showBadge
                       />
                     ))}
                   </div>

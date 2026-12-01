@@ -12,6 +12,7 @@ import type {
   CheckoutUnitOfWork,
   IpnUnitOfWork,
   PaymentQueryPort,
+  PromotionIpnSettler,
   SettlementNotifier,
 } from "./domain/payment.ports";
 import {
@@ -30,6 +31,7 @@ export interface PaymentOverrides {
   ipn?: IpnUnitOfWork;
   query?: PaymentQueryPort;
   notifier?: SettlementNotifier;
+  promotionSettler?: PromotionIpnSettler | undefined;
   takeQuerySlot?: (userId: string) => Promise<boolean>;
 }
 
@@ -46,6 +48,7 @@ export function createPaymentUseCases(
     query,
     overrides.ipn ?? new DrizzleIpnUnitOfWork(),
     overrides.notifier ?? new EventSettlementNotifier(cache, seatStream),
+    overrides.promotionSettler,
   );
   return {
     createPayment: new CreateVnpayPaymentUseCase(

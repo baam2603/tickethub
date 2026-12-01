@@ -9,6 +9,7 @@ export class EventFavoriteService {
   constructor(
     private readonly favorites: EventFavoriteRepository,
     private readonly reader: EventReadRepository,
+    private readonly onChanged?: () => Promise<void>,
   ) {}
 
   async listFavoriteIds(userId: string): Promise<{ eventIds: string[] }> {
@@ -22,6 +23,7 @@ export class EventFavoriteService {
     const exists = await this.reader.publishedEventExists(eventId);
     if (!exists) throw eventErrors.publicEventNotFound();
     await this.favorites.add(userId, eventId);
+    await this.onChanged?.();
     return { eventId, isFavorite: true };
   }
 
@@ -30,6 +32,7 @@ export class EventFavoriteService {
     eventId: string,
   ): Promise<{ eventId: string; isFavorite: false }> {
     await this.favorites.remove(userId, eventId);
+    await this.onChanged?.();
     return { eventId, isFavorite: false };
   }
 }

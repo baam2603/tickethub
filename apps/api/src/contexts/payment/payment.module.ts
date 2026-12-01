@@ -6,6 +6,7 @@ import { REDIS_CLIENT, RedisModule } from "../../database/redis.module";
 import { createVnpayQueryLimit } from "./infrastructure/redis-vnpay-query-limit";
 import { Module } from "@nestjs/common";
 import { EventModule } from "../event/event.module";
+import { EventPromotionService } from "../event/application/event-promotion.service";
 import { EventReadModel } from "../event/application/event-read-model";
 import { SeatStreamService } from "../event/infrastructure/seat-stream.service";
 import { CreateVnpayPaymentUseCase } from "./application/create-vnpay-payment.use-case";
@@ -45,14 +46,22 @@ type PaymentUseCases = ReturnType<typeof createPaymentUseCases>;
         redis: Redis,
         cache?: EventReadModel,
         stream?: SeatStreamService,
+        promoService?: EventPromotionService,
       ) =>
         createPaymentUseCases(cache, stream, {
           takeQuerySlot: createVnpayQueryLimit(redis),
+          promotionSettler: promoService
+            ? {
+                settlePromotionCallback: (input) =>
+                  promoService.settleVnpayCallback(input),
+              }
+            : undefined,
         }),
       inject: [
         REDIS_CLIENT,
         { token: EventReadModel, optional: true },
         { token: SeatStreamService, optional: true },
+        { token: EventPromotionService, optional: true },
       ],
     },
     {

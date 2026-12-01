@@ -1540,3 +1540,47 @@ GET reports trả tối đa 10000 dòng chi tiết; vượt mức vẫn trả 20
 vượt trả job FAILED REPORT_TOO_LARGE để tránh xuất thiếu dòng.
 Danh sách staff, cổng, phân công, checkins và exports giữ data dạng mảng, thêm meta page/limit/hasMore.
 Outbox REPORT_EXPORT_COMPLETED được ghi nguyên tử với hoàn tất job; gửi email cần cấu hình riêng, link vào FE có xác thực.
+
+### Xếp hạng độ hot và Quảng bá sự kiện (`/events/discovery`, `/organizer/promotions`, `/promotions`)
+
+#### `GET /api/v1/events/discovery`
+
+Trả về danh sách sự kiện cho trang chủ gồm `spotlight` (tối đa 5 slide, tối đa 2 vị trí `Tài trợ`), `featured` (tối đa 4 thẻ, tối đa 2 vị trí `Tài trợ`) và `items` kèm điểm độ hot tự nhiên `hotScore`, cờ `isHot`, `spotlightPromotionId` và `featuredPromotionId`. Endpoint công khai, không cần đăng nhập.
+
+#### `GET /api/v1/organizer/promotions/quote`
+
+Tính báo giá động theo thời gian thực cho một sự kiện `PUBLISHED` thuộc quyền Ban tổ chức đang đăng nhập (`ORGANIZER` hoặc `ADMIN`).
+
+- Query params: `eventId` (UUID), `placement` (`SPOTLIGHT_HERO` | `HOMEPAGE_FEATURED`), `durationDays` (`3` | `7` | `14`), `startsAt` (ISO 8601 tùy chọn).
+- Response 200: trả về phân tách hệ số (`basePricePerDayVnd`, `durationDiscountFactor`, `scarcityFactor`, `weekendFactor`, `cityCompetitionFactor`, `surgeMultiplier`, `dynamicFloorPerDayVnd`, `pinTopPricePerDayVnd`, `canPinTop`, `activeSlotCount`, `maxSlotCount`, `quoteExpiresAt`, `quoteToken` khóa giá 15 phút).
+
+#### `GET /api/v1/organizer/promotions`
+
+Lấy danh sách chiến dịch quảng bá của Ban tổ chức (tùy chọn lọc theo query `eventId`) kèm thống kê đồng bộ từ Redis (`impressions`, `clicks`, `ctrPercent`, `effectiveCpcVnd`, `currentRank`, `estimatedSharePercent`).
+
+- Quyền: `ORGANIZER`, `ADMIN` (chỉ trả chiến dịch thuộc Ban tổ chức hiện tại).
+
+#### `GET /api/v1/organizer/promotions/status/:transactionRef`
+
+Kiểm tra trạng thái thanh toán VNPay cho mã giao dịch quảng bá (`PROMO*` / `PROMOB*`) thuộc quyền Ban tổ chức, dùng trên `/checkout/vnpay-return`.
+
+#### `POST /api/v1/organizer/promotions`
+
+Khởi tạo chiến dịch quảng bá ở trạng thái `PENDING_PAYMENT` và trả về liên kết thanh toán VNPay (`paymentUrl`, `transactionRef`).
+
+- Quyền: `ORGANIZER`, `ADMIN` (chặn IDOR nếu sự kiện không thuộc quyền hoặc chưa `PUBLISHED`).
+- Request body: `{ "eventId": "uuid", "placement": "SPOTLIGHT_HERO", "durationDays": 7, "bidPerDayVnd": 180000, "pinTop": false, "quoteToken": "..." }`.
+
+#### `POST /api/v1/organizer/promotions/:id/boost`
+
+Tạo giao dịch VNPay thanh toán phần chênh lệch cho các ngày còn lại để nâng `bidPerDayVnd` của chiến dịch đang chạy (`ACTIVE` / `SCHEDULED`), tối thiểu `+20.000 đ/ngày`.
+
+- Request body: `{ "newBidPerDayVnd": 260000 }`.
+
+#### `POST /api/v1/promotions/:id/impression`
+
+Ghi nhận lượt hiển thị cho chiến dịch quảng bá đang `ACTIVE` qua Redis counter (chống trùng lặp 60 giây theo IP + User-Agent). Endpoint công khai.
+
+#### `POST /api/v1/promotions/:id/click`
+
+Ghi nhận lượt nhấp vào sự kiện tài trợ đang `ACTIVE` qua Redis counter (chống trùng lặp 60 giây theo IP + User-Agent). Endpoint công khai.
