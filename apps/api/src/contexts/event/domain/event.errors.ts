@@ -118,4 +118,24 @@ export const eventErrors = {
       "SEATS_NOT_GENERATED",
       `Hạng vé có số ghế '${name}' chưa được sinh sơ đồ ghế`,
     ),
+  invalidSchedule: (message: string) =>
+    err("BAD_REQUEST", "INVALID_EVENT_SCHEDULE", message),
+  duplicateTicketTypeName: (name: string) =>
+    err(
+      "BAD_REQUEST",
+      "DUPLICATE_TICKET_TYPE_NAME",
+      `Hạng vé '${name}' bị trùng tên`,
+    ),
+  zoneCapacityExceeded: (name: string, maxCapacity: number) =>
+    err(
+      "BAD_REQUEST",
+      "ZONE_CAPACITY_EXCEEDED",
+      `Số lượng vé của '${name}' vượt quá sức chứa tối đa ${maxCapacity} của khu vực`,
+    ),
+  venueLayoutNotFound: () =>
+    err(
+      "NOT_FOUND",
+      "VENUE_LAYOUT_NOT_FOUND",
+      "Không tìm thấy sơ đồ khán đài đã chọn",
+    ),
 };

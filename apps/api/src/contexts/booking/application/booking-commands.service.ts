@@ -88,8 +88,16 @@ export class BookingCommands {
     const sortedExplicitSeatIds = [...explicitSeatIds].sort();
 
     const result = await this.unitOfWork.run(async (tx) => {
-      assertEventOnSale(await tx.lockEventForBooking(dto.eventId));
       const now = new Date();
+      const activeHold = await tx.findActivePendingOrderForUser(userId, now);
+      if (activeHold) {
+        throw bookingErrors.activeHoldExists(
+          activeHold.id,
+          activeHold.orderCode,
+        );
+      }
+
+      assertEventOnSale(await tx.lockEventForBooking(dto.eventId));
       const expiresAt = new Date(now.getTime() + HOLD_DURATION_MS);
       const draft = new HoldDraft();
 
@@ -240,6 +248,17 @@ export class BookingCommands {
     }
 
     return { expiredOrdersCount: sweep.expiredOrdersCount };
+  }
+
+  /** Xoa cung cac don giu cho tam da huy/het han qua han luu tru va chua tung phat sinh thanh toan. */
+  async pruneStaleUnpaidHolds(
+    retentionMs = 24 * 60 * 60 * 1000,
+  ): Promise<{ prunedOrdersCount: number }> {
+    const olderThan = new Date(Date.now() - retentionMs);
+    const prunedOrdersCount = await this.unitOfWork.run((tx) =>
+      tx.pruneStaleUnpaidHolds(olderThan),
+    );
+    return { prunedOrdersCount };
   }
 
   // Ghe chi dinh: tuong thich nguoc, frontend khong duoc gui seatId.

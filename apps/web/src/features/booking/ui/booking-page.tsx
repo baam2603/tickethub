@@ -11,7 +11,6 @@ import { BookingMapPane } from "./booking-map-pane";
 import { BookingListingsPane } from "./booking-listings-pane";
 import { QuantityModal } from "./quantity-modal";
 import { CheckoutDrawer } from "./checkout-drawer";
-import { SubtotalModal } from "./subtotal-modal";
 
 const loading = (
   <div
@@ -60,10 +59,10 @@ function EventSplitView(props: {
   refresh: () => void;
 }) {
   const vm = useBookingScreen(props.event, props.updatedAt, props.refresh);
-  const { showQtyModal, selectedListing, showSubtotalModal } = vm;
+  const { showQtyModal, selectedListing } = vm;
 
   return (
-    <div className="flex flex-col h-screen bg-white overflow-hidden text-[#141d23]">
+    <div className="flex flex-col h-screen bg-checkout-page overflow-hidden text-foreground">
       <BookingHeader vm={vm} />
 
       {/* Khong gian lam viec chia doi toan chieu cao */}
@@ -75,9 +74,6 @@ function EventSplitView(props: {
       {showQtyModal && <QuantityModal vm={vm} />}
       {selectedListing && (
         <CheckoutDrawer vm={vm} selectedListing={selectedListing} />
-      )}
-      {showSubtotalModal && selectedListing && (
-        <SubtotalModal vm={vm} selectedListing={selectedListing} />
       )}
     </div>
   );

@@ -7,18 +7,25 @@ import {
 } from "@nestjs/common";
 import { BookingCommands } from "../application/booking-commands.service";
 
+const SWEEP_INTERVAL_MS = 15_000;
+const PRUNE_INTERVAL_MS = 10 * 60 * 1000;
+
 @Injectable()
 export class BookingCleanupTask implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BookingCleanupTask.name);
   private timer: NodeJS.Timeout | null = null;
+  private running = false;
+  private lastPruneAt = 0;
 
   constructor(
     @Inject(BookingCommands) private readonly bookingCommands: BookingCommands,
   ) {}
 
   onModuleInit() {
-    // Quét dọn các đơn hàng và ghế hết hạn định kỳ mỗi 15 giây
+    // Quet don cac don hang va ghe het han dinh ky moi 15 giay (co chong chay chong).
     this.timer = setInterval(async () => {
+      if (this.running) return;
+      this.running = true;
       try {
         const { expiredOrdersCount } =
           await this.bookingCommands.cleanExpiredOrders();
@@ -27,10 +34,24 @@ export class BookingCleanupTask implements OnModuleInit, OnModuleDestroy {
             `Đã tự động thu hồi ${expiredOrdersCount} đơn hàng và giải phóng ghế hết hạn.`,
           );
         }
+
+        const now = Date.now();
+        if (now - this.lastPruneAt >= PRUNE_INTERVAL_MS) {
+          this.lastPruneAt = now;
+          const { prunedOrdersCount } =
+            await this.bookingCommands.pruneStaleUnpaidHolds();
+          if (prunedOrdersCount > 0) {
+            this.logger.log(
+              `Đã dọn dẹp ${prunedOrdersCount} đơn giữ chỗ tạm chưa thanh toán quá hạn.`,
+            );
+          }
+        }
       } catch (error) {
         this.logger.error("Lỗi khi thực hiện dọn dẹp đơn hàng hết hạn", error);
+      } finally {
+        this.running = false;
       }
-    }, 15000);
+    }, SWEEP_INTERVAL_MS);
   }
 
   onModuleDestroy() {

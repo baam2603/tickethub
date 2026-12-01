@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import type { PublicEvent } from "@tickethub/shared";
@@ -11,21 +11,15 @@ import {
   buildZoneInfoMap,
   filterListingsByZone,
 } from "@/features/event";
+import { useSession } from "@/features/identity";
 
 import {
-  computeRemainingSeconds,
-  formatCountdown,
   getHoldErrorInfo,
   listingBlockReason,
   nowMs,
   parseHoldSession,
 } from "../domain/booking-rules";
-import {
-  requestHold,
-  requestRelease,
-  releaseOnPageLeave,
-} from "../api/booking-client";
-import { useSession } from "@/features/identity";
+import { requestHold } from "../api/booking-client";
 
 /** Trang thai va hanh dong cua man hinh dat ve cho mot su kien. */
 export function useBookingScreen(
@@ -61,59 +55,8 @@ export function useBookingScreen(
   const [selectedListing, setSelectedListing] = useState<TicketListing | null>(
     null,
   );
-  const [showSubtotalModal, setShowSubtotalModal] = useState<boolean>(false);
-
-  // 5-minute Hold countdown & server state (UC04)
-  const [holdOrderId, setHoldOrderId] = useState<string | null>(null);
-  const [holdExpiresAtMs, setHoldExpiresAtMs] = useState<number | null>(null);
-  const [holdTotalAmount, setHoldTotalAmount] = useState<number | null>(null);
-  const [holdSecondsLeft, setHoldSecondsLeft] = useState<number | null>(null);
-  const [holdOrderCode, setHoldOrderCode] = useState<string | null>(null);
-  const [allocatedSeats, setAllocatedSeats] = useState<
-    Array<{
-      id: string;
-      zoneName: string;
-      rowLabel: string;
-      seatNumber: string;
-    }>
-  >([]);
   const [isHoldingTicket, setIsHoldingTicket] = useState<boolean>(false);
   const [holdErrorMessage, setHoldErrorMessage] = useState<string | null>(null);
-
-  // Countdown bám theo holdExpiresAt của server (không tự đếm lùi theo client).
-  // Hết hạn: đóng drawer + popup tạm tính, vô hiệu thanh toán (UC04-E2).
-  useEffect(() => {
-    if (holdExpiresAtMs === null) return;
-    const timer = setInterval(() => {
-      const left = computeRemainingSeconds(holdExpiresAtMs, Date.now());
-      if (left > 0) {
-        setHoldSecondsLeft(left);
-        return;
-      }
-      clearInterval(timer);
-      setShowSubtotalModal(false);
-      setSelectedListing(null);
-      setHoldSecondsLeft(null);
-      setHoldExpiresAtMs(null);
-      setHoldTotalAmount(null);
-      setHoldOrderCode(null);
-      setHoldOrderId(null);
-      setAllocatedSeats([]);
-      setHoldErrorMessage(
-        "Hết thời gian giữ chỗ 5 phút. Vé đã được trả lại hệ thống, vui lòng chọn lại.",
-      );
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [holdExpiresAtMs]);
-
-  // Rời trang/đóng tab khi đang giữ chỗ: cố gắng nhả ghế ngay (UC04-E3).
-  // Nếu không gửi kịp, job quét 30 giây/lần sẽ trả ghế sau khi hết hạn (UC04-E2).
-  useEffect(() => {
-    if (!holdOrderId) return;
-    const releaseOnLeave = () => releaseOnPageLeave(holdOrderId);
-    window.addEventListener("pagehide", releaseOnLeave);
-    return () => window.removeEventListener("pagehide", releaseOnLeave);
-  }, [holdOrderId]);
 
   // Filter listings based on activeZoneId
   const filteredListings = useMemo(
@@ -127,29 +70,29 @@ export function useBookingScreen(
     [allListings],
   );
 
-  const resetHoldState = () => {
-    setShowSubtotalModal(false);
-    setSelectedListing(null);
-    setHoldSecondsLeft(null);
-    setHoldExpiresAtMs(null);
-    setHoldTotalAmount(null);
-    setHoldOrderCode(null);
-    setHoldOrderId(null);
-    setAllocatedSeats([]);
-  };
-
-  const handleStartHold = async (listing: TicketListing) => {
-    // 1 phiên giữ chỗ / tài khoản / sự kiện: chặn bấm lặp hoặc giữ thêm khi đang giữ
-    if (isHoldingTicket || holdOrderId) return;
-
+  // Chi mo hop thoai xac nhan; chua giu cho cho toi khi nguoi mua bam chuyen sang thanh toan.
+  const handleSelectListing = (listing: TicketListing) => {
     const blocked = listingBlockReason(listing, ticketQuantity);
     if (blocked) {
       setHoldErrorMessage(blocked);
       return;
     }
+    setHoldErrorMessage(null);
+    setSelectedListing(listing);
+  };
 
-    if (cannotBuyTickets) {
-      setSelectedListing(listing);
+  const handleCloseConfirmation = () => {
+    if (isHoldingTicket) return;
+    setSelectedListing(null);
+    setHoldErrorMessage(null);
+  };
+
+  const handleConfirmHold = async () => {
+    if (!selectedListing || isHoldingTicket || cannotBuyTickets) return;
+
+    const blocked = listingBlockReason(selectedListing, ticketQuantity);
+    if (blocked) {
+      setHoldErrorMessage(blocked);
       return;
     }
 
@@ -159,7 +102,7 @@ export function useBookingScreen(
     try {
       const outcome = await requestHold({
         eventId: event.id,
-        items: [{ ticketTypeId: listing.id, quantity: ticketQuantity }],
+        items: [{ ticketTypeId: selectedListing.id, quantity: ticketQuantity }],
       });
 
       if (outcome.kind === "http-error") {
@@ -168,9 +111,6 @@ export function useBookingScreen(
           outcome.code,
           outcome.message,
         );
-
-        // Tuyệt đối không mở checkout drawer khi API thất bại
-        resetHoldState();
         setHoldErrorMessage(info.message);
         if (info.action === "REFRESH") refresh();
         if (info.action === "LOGIN") {
@@ -180,17 +120,8 @@ export function useBookingScreen(
       }
 
       const session = parseHoldSession(outcome.data, nowMs());
-      setHoldOrderId(session.orderId);
-      setHoldOrderCode(session.orderCode);
-      setHoldExpiresAtMs(session.expiresAtMs);
-      setHoldSecondsLeft(session.secondsLeft);
-      setHoldTotalAmount(session.totalAmount);
-      setAllocatedSeats(session.allocatedSeats);
-      setSelectedListing(listing);
-      setHoldErrorMessage(null);
-      refresh();
+      router.push(`/checkout?orderId=${session.orderId}`);
     } catch (err: unknown) {
-      resetHoldState();
       setHoldErrorMessage(
         err instanceof Error
           ? err.message
@@ -201,35 +132,11 @@ export function useBookingScreen(
     }
   };
 
-  const handleCancelHold = async () => {
-    const currentOrderId = holdOrderId;
-
-    // Đóng drawer ngay để người dùng không thao tác tiếp trên phiên đã hủy
-    resetHoldState();
-    setHoldErrorMessage(null);
-
-    // Gọi API release hold để giải phóng ghế; báo lỗi thật nếu không nhả được
-    if (currentOrderId) {
-      try {
-        if (!(await requestRelease(currentOrderId))) {
-          setHoldErrorMessage(
-            "Chưa hủy được giữ chỗ trên máy chủ. Ghế sẽ tự được trả lại sau tối đa 5 phút.",
-          );
-        }
-      } catch {
-        setHoldErrorMessage(
-          "Mất kết nối khi hủy giữ chỗ. Ghế sẽ tự được trả lại sau tối đa 5 phút.",
-        );
-      }
-    }
-  };
-
   return {
     event,
     isAdmin,
     cannotBuyTickets,
     mapKey,
-    router,
     ticketQuantity,
     setTicketQuantity,
     showQtyModal,
@@ -239,20 +146,14 @@ export function useBookingScreen(
     hoveredZoneId,
     setHoveredZoneId,
     selectedListing,
-    showSubtotalModal,
-    setShowSubtotalModal,
-    holdOrderId,
-    holdTotalAmount,
-    holdSecondsLeft,
-    holdOrderCode,
-    allocatedSeats,
+    isHoldingTicket,
     holdErrorMessage,
     setHoldErrorMessage,
     filteredListings,
     zoneInfoMap,
-    handleStartHold,
-    handleCancelHold,
-    formatCountdown,
+    handleSelectListing,
+    handleCloseConfirmation,
+    handleConfirmHold,
   };
 }
 

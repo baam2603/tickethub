@@ -1,19 +1,20 @@
 "use client";
 
-import type { PreviewState } from "./organizer-events-content-helpers";
-
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { EventStatus } from "@tickethub/shared";
-import { MOCK_ORGANIZER_EVENTS } from "../data/mock-organizer-events";
+import {
+  fetchOrganizerEvents,
+  submitOrganizerEventForApproval,
+} from "../api/organizer-events-api";
 
-/** Trang thai va hanh dong cua man hinh. */
+/** Trang thai va hanh dong cua man hinh danh sach su kien Ban to chuc. */
 export function useOrganizerEventsScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  // URL state synchronization
   const querySearch = searchParams.get("search") || "";
   const queryStatus = searchParams.get("status") || "ALL";
   const queryCity = searchParams.get("city") || "ALL";
@@ -22,31 +23,28 @@ export function useOrganizerEventsScreen() {
   const queryTo = searchParams.get("to") || "";
   const queryPage = parseInt(searchParams.get("page") || "1", 10);
 
-  // Local filter states initialized from URL
   const [searchInput, setSearchInput] = useState(querySearch);
   const [selectedStatus, setSelectedStatus] = useState<string>(queryStatus);
   const [selectedCity, setSelectedCity] = useState<string>(queryCity);
   const [selectedSort, setSelectedSort] = useState<string>(querySort);
   const [fromDate, setFromDate] = useState<string>(queryFrom);
   const [toDate, setToDate] = useState<string>(queryTo);
-  const [currentPage, setCurrentPage] = useState<number>(queryPage);
-
-  // Dev preview switcher for state verification
-  const queryPreview = searchParams.get("preview");
-  const [previewState, setPreviewState] = useState<PreviewState>(
-    queryPreview === "LOADING" ||
-      queryPreview === "EMPTY" ||
-      queryPreview === "ERROR"
-      ? queryPreview
-      : "NORMAL",
+  const [currentPage, setCurrentPage] = useState<number>(
+    Number.isFinite(queryPage) && queryPage > 0 ? queryPage : 1,
   );
-  const isDev = process.env.NODE_ENV === "development" || Boolean(queryPreview);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  // Active row dropdown state
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
-  // Sync state to URL params
+  const eventsQuery = useQuery({
+    queryKey: ["organizer-events"],
+    queryFn: ({ signal }) => fetchOrganizerEvents(signal),
+    retry: false,
+  });
+
+  const allEvents = useMemo(() => eventsQuery.data ?? [], [eventsQuery.data]);
+
   const updateUrlParams = useCallback(
     (updates: Record<string, string | number | null>) => {
       const params = new URLSearchParams(searchParams.toString());
@@ -57,12 +55,12 @@ export function useOrganizerEventsScreen() {
           params.set(key, String(value));
         }
       });
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
     [searchParams, router, pathname],
   );
 
-  // Sync external search input after typing debounce
   useEffect(() => {
     const timer = setTimeout(() => {
       if (searchInput !== querySearch) {
@@ -73,7 +71,6 @@ export function useOrganizerEventsScreen() {
     return () => clearTimeout(timer);
   }, [searchInput, querySearch, updateUrlParams]);
 
-  // Click outside to close active dropdown menu
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (
@@ -87,21 +84,17 @@ export function useOrganizerEventsScreen() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Fixed now timestamp for pure render ordering
-  const nowMs = useMemo(() => new Date().getTime(), []);
+  const [nowMs] = useState(() => Date.now());
 
-  // Compute Summary Strip Metrics
-  // // TODO(contract): Replace with GET /api/v1/organizer/metrics
   const metrics = useMemo(() => {
-    const all = MOCK_ORGANIZER_EVENTS;
-    const totalSold = all.reduce((sum, e) => sum + e.ticketsSold, 0);
-    const totalRevenue = all.reduce((sum, e) => sum + e.revenue, 0);
-    const upcomingCount = all.filter(
+    const totalSold = allEvents.reduce((sum, e) => sum + e.ticketsSold, 0);
+    const totalRevenue = allEvents.reduce((sum, e) => sum + e.revenue, 0);
+    const upcomingCount = allEvents.filter(
       (e) =>
         e.status === EventStatus.PUBLISHED &&
         new Date(e.startTime).getTime() >= nowMs,
     ).length;
-    const actionRequiredCount = all.filter(
+    const actionRequiredCount = allEvents.filter(
       (e) =>
         e.status === EventStatus.DRAFT ||
         e.status === EventStatus.PENDING_APPROVAL ||
@@ -114,16 +107,11 @@ export function useOrganizerEventsScreen() {
       upcomingCount,
       actionRequiredCount,
     };
-  }, [nowMs]);
+  }, [allEvents, nowMs]);
 
-  // Filtered & Sorted Events
-  // // TODO(contract): Replace with GET /api/v1/organizer/events query params
   const filteredEvents = useMemo(() => {
-    if (previewState === "EMPTY") return [];
+    let list = [...allEvents];
 
-    let list = [...MOCK_ORGANIZER_EVENTS];
-
-    // Search query
     if (searchInput.trim()) {
       const q = searchInput.trim().toLowerCase();
       list = list.filter(
@@ -134,7 +122,6 @@ export function useOrganizerEventsScreen() {
       );
     }
 
-    // Status filter
     if (selectedStatus === "ACTION_REQUIRED") {
       list = list.filter(
         (e) =>
@@ -146,12 +133,10 @@ export function useOrganizerEventsScreen() {
       list = list.filter((e) => e.status === selectedStatus);
     }
 
-    // City filter
     if (selectedCity !== "ALL") {
       list = list.filter((e) => e.city === selectedCity);
     }
 
-    // Date range filter
     if (fromDate) {
       const t = new Date(fromDate).getTime();
       list = list.filter((e) => new Date(e.startTime).getTime() >= t);
@@ -161,7 +146,6 @@ export function useOrganizerEventsScreen() {
       list = list.filter((e) => new Date(e.startTime).getTime() <= t);
     }
 
-    // Sorting: Upcoming & active first by date ascending; ended/cancelled at bottom
     list.sort((a, b) => {
       switch (selectedSort) {
         case "date_asc": {
@@ -198,7 +182,7 @@ export function useOrganizerEventsScreen() {
 
     return list;
   }, [
-    previewState,
+    allEvents,
     searchInput,
     selectedStatus,
     selectedCity,
@@ -208,16 +192,15 @@ export function useOrganizerEventsScreen() {
     nowMs,
   ]);
 
-  // Pagination (20 per page per API contract)
   const pageSize = 20;
   const totalItems = filteredEvents.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
   const paginatedEvents = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (safePage - 1) * pageSize;
     return filteredEvents.slice(start, start + pageSize);
-  }, [filteredEvents, currentPage]);
+  }, [filteredEvents, safePage]);
 
-  // Handle Summary Strip Filter Click
   const handleSummaryStripClick = (
     type: "SOLD" | "REVENUE" | "UPCOMING" | "ACTION",
   ) => {
@@ -243,7 +226,6 @@ export function useOrganizerEventsScreen() {
     }
   };
 
-  // Clear all filters
   const handleClearFilters = () => {
     setSearchInput("");
     setSelectedStatus("ALL");
@@ -255,16 +237,36 @@ export function useOrganizerEventsScreen() {
     router.replace(pathname, { scroll: false });
   };
 
+  const handleSubmitForApproval = async (eventId: string) => {
+    setActionError(null);
+    try {
+      await submitOrganizerEventForApproval(eventId);
+      await eventsQuery.refetch();
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Không thể gửi duyệt sự kiện lúc này.",
+      );
+    }
+  };
+
   const hasActiveFilters =
     Boolean(searchInput) ||
     selectedStatus !== "ALL" ||
     selectedCity !== "ALL" ||
-    selectedSort !== "date_asc" ||
     Boolean(fromDate) ||
     Boolean(toDate);
 
   return {
     router,
+    isLoading: eventsQuery.isPending,
+    isError: eventsQuery.isError,
+    errorMessage:
+      eventsQuery.error instanceof Error ? eventsQuery.error.message : null,
+    refetch: () => void eventsQuery.refetch(),
+    actionError,
+    setActionError,
     searchInput,
     setSearchInput,
     selectedStatus,
@@ -277,11 +279,8 @@ export function useOrganizerEventsScreen() {
     setFromDate,
     toDate,
     setToDate,
-    currentPage,
+    currentPage: safePage,
     setCurrentPage,
-    previewState,
-    setPreviewState,
-    isDev,
     activeMenuId,
     setActiveMenuId,
     menuContainerRef,
@@ -294,6 +293,7 @@ export function useOrganizerEventsScreen() {
     paginatedEvents,
     handleSummaryStripClick,
     handleClearFilters,
+    handleSubmitForApproval,
     hasActiveFilters,
   };
 }

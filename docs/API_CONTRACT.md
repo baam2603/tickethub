@@ -412,6 +412,9 @@ Giữ chỗ vé trong thời hạn 5 phút với cơ chế tự động phân b�
 ```
 
 - Máy chủ từ chối (400) khi hạng vé ngoài thời gian mở bán (`SALE_NOT_OPEN`) hoặc tổng số lượng vượt `maxPerOrder` của hạng vé (`MAX_PER_ORDER_EXCEEDED`).
+- Bảo vệ chống gom/ôm vé (Anti-abuse):
+  - Giới hạn tốc độ giữ chỗ bằng Redis Sliding Window (2 cửa sổ song song: tối đa 3 lần / 5 phút và 10 lần / 1 giờ mỗi tài khoản; vượt ngưỡng trả về `429 Too Many Requests`).
+  - Mỗi người mua chỉ được giữ tối đa 1 đơn `PENDING` đang còn hiệu lực tại cùng một thời điểm (khóa tư vấn PostgreSQL theo `userId`; nếu đã có đơn giữ chỗ chưa thanh toán, trả về `409 Conflict` với mã `ACTIVE_HOLD_EXISTS`).
 
 _Lưu ý: Hệ thống vẫn hỗ trợ tương thích trường hợp client chỉ định trực tiếp `seatId`:_
 
@@ -505,7 +508,7 @@ Lấy danh sách lịch sử đơn hàng của người mua đang đăng nhập.
 - Query params:
   - `page` (optional, mặc định: 1)
   - `limit` (optional, mặc định: 10, tối đa: 50)
-  - `status` (optional: `PENDING`, `PAID`, `CANCELLED`, `REFUNDED`)
+  - `status` (optional: `PENDING`, `PAID`, `CANCELLED`, `REFUNDED`). Khi không truyền `status`, danh sách mặc định ẩn các phiên giữ chỗ chưa thanh toán đã hết hạn hoặc đã hủy (`CANCELLED`, `EXPIRED`) để giữ danh sách vé sạch. Các phiên giữ chỗ chưa thanh toán quá 24 giờ cũng được tiến trình nền dọn định kỳ.
 - Response 200: Danh sách đơn hàng tóm tắt kèm thông tin sự kiện, tổng tiền và số lượng vé.
 
 #### `GET /api/v1/buyer/orders/:id`
@@ -1295,8 +1298,12 @@ Xác thực tính hợp lệ của tệp ảnh sau khi ban tổ chức hoàn t�
 Tạo sự kiện mới ở trạng thái bản nháp (`DRAFT`).
 
 - Header: `Authorization: Bearer <organizerToken>`
-- Request body: Schema `CreateEventRequestSchema` từ `@tickethub/shared`
-- Response 201: Dữ liệu sự kiện mới tạo
+- Request body: Schema `CreateEventRequestSchema` từ `@tickethub/shared`, hỗ trợ các trường sơ đồ `venueId`, `venueLayoutId`, `mapKey` trên sự kiện và `mapZone` trên từng hạng vé trong `ticketTypes`.
+- Quy tắc kiểm tra phía máy chủ:
+  - `startTime` phải ở tương lai; `endTime` phải sau `startTime` tối thiểu 30 phút và tối đa 14 ngày (`400 INVALID_EVENT_SCHEDULE`).
+  - Tên các hạng vé không được trùng nhau (`400 DUPLICATE_TICKET_TYPE_NAME`); đơn giá tối đa `100.000.000`, sức chứa tối đa `100.000`.
+  - Khi sự kiện gắn với sơ đồ (`venueLayoutId` hoặc `mapKey`) có cấu hình `default_zones` trong bảng `venue_layouts`, máy chủ đối soát `capacity <= maxCapacity` của từng khu (`400 ZONE_CAPACITY_EXCEEDED`) và áp đúng thuộc tính `isSeated` (ghế ngồi / vé đứng) từ DB.
+- Response 201: Dữ liệu sự kiện mới tạo kèm danh sách hạng vé đã lưu `mapKey` và `mapZone`.
 
 #### `GET /api/v1/organizer/events`
 

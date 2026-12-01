@@ -33,10 +33,7 @@ const presets: [PeriodPreset, string][] = [
 ];
 const CHART_DAYS = 14;
 const chip = (active: boolean) =>
-  cn(
-    active &&
-      "bg-foreground text-background ring-foreground hover:bg-foreground",
-  );
+  cn(active && "bg-foreground text-background ring-0 hover:bg-foreground");
 
 export function RevenueDashboard({ eventId }: { eventId: string }) {
   const { user } = useSession();

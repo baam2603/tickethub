@@ -26,14 +26,30 @@ export function EventPoster({
     return <ImagePlaceholder iconClassName="size-7 sm:size-10" />;
   }
 
+  const alt = labeled ? `Ảnh sự kiện ${event.title}` : "";
+  const classes = `object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.03] ${imageClassName}`;
+
+  if (!src.startsWith("/")) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={alt}
+        loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : undefined}
+        onError={() => setFailedSrc(src)}
+        className={`absolute inset-0 h-full w-full ${classes}`}
+      />
+    );
+  }
+
   return (
     <Image
       src={src}
-      alt={labeled ? `Ảnh sự kiện ${event.title}` : ""}
+      alt={alt}
       fill
       sizes={sizes}
-      unoptimized={!src.startsWith("/")}
-      className={`object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.03] ${imageClassName}`}
+      className={classes}
       loading={eager ? "eager" : undefined}
       fetchPriority={eager ? "high" : undefined}
       quality={eager ? 60 : undefined}

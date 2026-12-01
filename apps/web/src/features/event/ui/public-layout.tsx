@@ -5,7 +5,7 @@ import { PublicHeader } from "./public-header";
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#141d23]">
+    <div className="flex min-h-screen flex-col bg-checkout-page text-foreground">
       {/* Main navigation header */}
       <PublicHeader />
 
@@ -13,7 +13,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
       <main className="flex-1">{children}</main>
 
       {/* Site footer */}
-      <footer className="border-t border-[#dfe3e5] bg-white pt-12 pb-10 mt-16">
+      <footer className="border-t border-checkout-border bg-white pt-12 pb-10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-10">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8">
             {/* Col 1: Buyer Guarantee (4 cols) */}

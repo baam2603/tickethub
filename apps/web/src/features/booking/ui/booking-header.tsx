@@ -7,13 +7,17 @@ import { HeaderActions } from "@/features/identity";
 import { SiteHeader } from "@/shared/ui/site-header";
 import type { BookingScreen } from "./use-booking-screen";
 
+// Lớp nền mờ dần phía sau viên thuốc theo chuẩn giao diện.
+const HEADER_SCRIM =
+  "relative z-30 shrink-0 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-5 before:-z-10 before:bg-linear-to-b before:from-checkout-page before:from-60% before:to-transparent";
+
 /** Header đặt vé: quay lại trang sự kiện, tên sự kiện ở giữa. */
 export function BookingHeader({ vm }: { vm: BookingScreen }) {
   const { event } = vm;
 
   return (
     <SiteHeader
-      className="z-30 shrink-0 pb-3"
+      className={HEADER_SCRIM}
       leading={
         <Link
           href={`/events/${event.slug}`}

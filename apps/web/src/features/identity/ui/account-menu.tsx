@@ -8,7 +8,7 @@ import { accountMenuItems } from "../domain/account-menu";
 import { useSession } from "./session-provider";
 
 const ITEM =
-  "flex min-h-11 w-full items-center rounded-2xl px-4 text-left text-[15px] hover:bg-muted focus-visible:bg-muted";
+  "flex min-h-11 w-full items-center rounded-2xl px-4 text-left text-[15px] transition-colors hover:bg-fill focus-visible:bg-fill motion-reduce:transition-none";
 
 /** Góc phải header: menu tài khoản, hoặc nút đăng nhập khi chưa đăng nhập. */
 export function AccountMenu({
@@ -73,7 +73,7 @@ export function AccountMenu({
         onClick={() => setOpen((value) => !value)}
         className="group flex h-11 cursor-pointer items-center gap-1 rounded-full px-1"
       >
-        <span className="flex size-9 items-center justify-center rounded-full bg-fill text-[13px] font-semibold group-hover:bg-fill-hover">
+        <span className="flex size-9 items-center justify-center rounded-full bg-fill text-[13px] font-semibold text-foreground group-hover:bg-fill-hover">
           {name.charAt(0).toUpperCase()}
         </span>
         <ChevronDown
@@ -93,29 +93,31 @@ export function AccountMenu({
               {user.email}
             </p>
           </div>
-          {accountMenuItems(user.role).map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setOpen(false)}
-              className={ITEM}
-            >
-              {item.label}
-            </Link>
-          ))}
-          {allowLogout && (
-            <button
-              type="button"
-              className={`${ITEM} cursor-pointer text-destructive`}
-              onClick={async () => {
-                setOpen(false);
-                await logout();
-                router.push("/auth");
-              }}
-            >
-              Đăng xuất
-            </button>
-          )}
+          <div className="space-y-1">
+            {accountMenuItems(user.role).map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setOpen(false)}
+                className={ITEM}
+              >
+                {item.label}
+              </Link>
+            ))}
+            {allowLogout && (
+              <button
+                type="button"
+                className={`${ITEM} cursor-pointer text-destructive`}
+                onClick={async () => {
+                  setOpen(false);
+                  await logout();
+                  router.push("/auth");
+                }}
+              >
+                Đăng xuất
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

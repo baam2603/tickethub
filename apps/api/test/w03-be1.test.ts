@@ -308,11 +308,16 @@ describe("W03-BE1: Atomic Seat Hold (UC04) Verification", () => {
       });
       assert.equal(seatAfter?.status, SeatStatus.HELD);
       assert.equal(seatAfter?.holdOrderId, fulfilled[0]!.value.orderId);
+
+      // Giải phóng đơn thắng cuộc để Người mua 2 & 3 sẵn sàng cho ca giữ chỗ khu đứng
+      const winnerId =
+        res1.status === "fulfilled" ? testBuyer2Id : testBuyer3Id;
+      await bookingService.releaseHold(winnerId, fulfilled[0]!.value.orderId);
     });
 
     it("Giữ chỗ khu đứng cập nhật held_count; vượt sức chứa bị từ chối INSUFFICIENT_TICKET_CAPACITY", async () => {
-      // Sức chứa GA là 5 vé
-      const holdRes = await bookingService.holdSeats(testBuyer1Id, {
+      // Sức chứa GA là 5 vé (Người mua 1 đang giữ đơn 2 ghế ngồi cho nhóm test 2)
+      const holdRes = await bookingService.holdSeats(testBuyer2Id, {
         eventId: regularEventId,
         items: [{ ticketTypeId: standingTicketTypeId, quantity: 3 }],
       });
@@ -326,7 +331,7 @@ describe("W03-BE1: Atomic Seat Hold (UC04) Verification", () => {
       // Yêu cầu thêm 3 vé nữa (tổng 3 + 3 = 6 > capacity 5) -> Phải từ chối
       await assert.rejects(
         async () => {
-          await bookingService.holdSeats(testBuyer2Id, {
+          await bookingService.holdSeats(testBuyer3Id, {
             eventId: regularEventId,
             items: [{ ticketTypeId: standingTicketTypeId, quantity: 3 }],
           });

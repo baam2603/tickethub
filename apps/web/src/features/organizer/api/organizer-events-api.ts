@@ -1,94 +1,148 @@
-import { EventStatus } from "@tickethub/shared";
-import { MOCK_ORGANIZER_EVENTS } from "../data/mock-organizer-events";
-import {
-  computeOrganizerMetrics,
-  queryOrganizerEvents,
-} from "../domain/event-query";
-import type {
-  OrganizerEventItem,
-  OrganizerEventsQuery,
-  OrganizerEventsResponse,
-  OrganizerMetrics,
-} from "../domain/organizer.types";
+import { z } from "zod";
+import { EventStatus, type CreateEventRequest } from "@tickethub/shared";
+import { apiClient } from "@/shared/api/client";
+import type { OrganizerEventItem } from "../domain/organizer.types";
 
-/**
- * Danh sach su kien cua Ban to chuc (loc, tim kiem, sap xep, phan trang).
- *
- * // TODO(contract): GET /api/v1/organizer/events is missing in API_CONTRACT.md.
- * Hien doc tu du lieu tam; khi co endpoint se goi API co pham vi theo Ban to chuc.
- */
-export async function getOrganizerEvents(
-  query: OrganizerEventsQuery = {},
-): Promise<OrganizerEventsResponse> {
-  return queryOrganizerEvents(MOCK_ORGANIZER_EVENTS, query);
+const TicketTypeRowSchema = z.object({
+  price: z.union([z.number(), z.string()]),
+  capacity: z.number().optional().default(0),
+  soldCount: z.number().optional().default(0),
+});
+
+const OrganizerEventRowSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  slug: z.string(),
+  category: z.string().nullable().optional().default(""),
+  bannerUrl: z.string().nullable().optional().default(""),
+  venueId: z.string().nullable().optional(),
+  venueName: z.string().nullable().optional().default(""),
+  venueAddress: z.string().nullable().optional().default(""),
+  city: z.string().nullable().optional().default(""),
+  startTime: z.string(),
+  endTime: z.string().nullable().optional(),
+  status: z.nativeEnum(EventStatus),
+  version: z.number().optional().default(1),
+  rejectionReason: z.string().nullable().optional(),
+  ticketTypes: z.array(TicketTypeRowSchema).optional().default([]),
+});
+
+const OrganizerEventsListSchema = z.object({
+  items: z.array(OrganizerEventRowSchema),
+  total: z.number().optional(),
+});
+
+/** Tai danh sach su kien that cua Ban to chuc tu GET /api/v1/organizer/events. */
+export async function fetchOrganizerEvents(
+  signal?: AbortSignal,
+): Promise<OrganizerEventItem[]> {
+  const payload = await apiClient<unknown>("/organizer/events", { signal });
+  const parsed = OrganizerEventsListSchema.parse(payload);
+
+  return parsed.items.map((ev) => {
+    const ticketsTotal = ev.ticketTypes.reduce(
+      (sum, tt) => sum + tt.capacity,
+      0,
+    );
+    const ticketsSold = ev.ticketTypes.reduce(
+      (sum, tt) => sum + tt.soldCount,
+      0,
+    );
+    const revenue = ev.ticketTypes.reduce(
+      (sum, tt) => sum + tt.soldCount * (Number(tt.price) || 0),
+      0,
+    );
+
+    return {
+      id: ev.id,
+      title: ev.title,
+      slug: ev.slug,
+      category: ev.category || "Sự kiện",
+      bannerUrl: ev.bannerUrl || "",
+      venueId: ev.venueId ?? undefined,
+      venueName: ev.venueName || "",
+      venueAddress: ev.venueAddress || "",
+      city: ev.city || "",
+      startTime: ev.startTime,
+      endTime: ev.endTime ?? undefined,
+      status: ev.status,
+      ticketsSold,
+      ticketsTotal,
+      revenue,
+      version: ev.version,
+      rejectionReason: ev.rejectionReason ?? undefined,
+    };
+  });
 }
 
-/**
- * Chi so tong hop cho thanh tom tat cua cong Ban to chuc.
- *
- * // TODO(contract): GET /api/v1/organizer/metrics is missing in API_CONTRACT.md.
- */
-export async function getOrganizerMetrics(): Promise<OrganizerMetrics> {
-  return computeOrganizerMetrics(MOCK_ORGANIZER_EVENTS);
+/** Tao su kien moi o trang thai DRAFT (POST /api/v1/organizer/events). */
+export async function createOrganizerEvent(
+  payload: CreateEventRequest,
+): Promise<{ id: string }> {
+  const data = await apiClient<unknown>("/organizer/events", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return z.object({ id: z.string().uuid() }).parse(data);
 }
 
-// ==========================================
-// 6. Event Action Handlers (Mocked Adapter)
-// ==========================================
+/** Gui su kien ban nhap len quan tri vien duyet (POST /api/v1/organizer/events/:id/submit). */
+export async function submitOrganizerEventForApproval(
+  id: string,
+): Promise<void> {
+  const safeId = z.string().uuid().parse(id);
+  await apiClient(`/organizer/events/${safeId}/submit`, {
+    method: "POST",
+  });
+}
 
-/**
- * // TODO(contract): POST /api/v1/events/:id/publish is missing in API_CONTRACT.md.
- */
-export async function publishOrganizerEvent(id: string): Promise<boolean> {
-  const item = MOCK_ORGANIZER_EVENTS.find((e) => e.id === id);
-  if (item) {
-    item.status = EventStatus.PUBLISHED;
-    return true;
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+const PresignResponseSchema = z.object({
+  uploadUrl: z.string().url(),
+  key: z.string().min(1),
+  headers: z.record(z.string(), z.string()).optional(),
+});
+
+const ConfirmResponseSchema = z.object({
+  publicUrl: z.string().url(),
+});
+
+/** Tai anh bia su kien len S3/MinIO qua presign -> PUT -> confirm. */
+export async function uploadOrganizerEventImage(file: File): Promise<string> {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    throw new Error("Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.");
   }
-  return false;
-}
-
-/**
- * // TODO(contract): POST /api/v1/events/:id/pause is missing in API_CONTRACT.md.
- */
-export async function pauseOrganizerEvent(id: string): Promise<boolean> {
-  const item = MOCK_ORGANIZER_EVENTS.find((e) => e.id === id);
-  if (item) {
-    item.status = EventStatus.SUSPENDED;
-    return true;
+  if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
+    throw new Error("Dung lượng ảnh phải nhỏ hơn 5MB.");
   }
-  return false;
-}
 
-/**
- * // TODO(contract): POST /api/v1/events/:id/cancel is missing in API_CONTRACT.md.
- */
-export async function cancelOrganizerEvent(id: string): Promise<boolean> {
-  const item = MOCK_ORGANIZER_EVENTS.find((e) => e.id === id);
-  if (item) {
-    item.status = EventStatus.CANCELLED;
-    return true;
+  const presign = PresignResponseSchema.parse(
+    await apiClient<unknown>("/uploads/event-image/presign", {
+      method: "POST",
+      body: JSON.stringify({
+        filename: file.name,
+        contentType: file.type,
+        sizeBytes: file.size,
+      }),
+    }),
+  );
+
+  const putRes = await fetch(presign.uploadUrl, {
+    method: "PUT",
+    headers: presign.headers ?? { "Content-Type": file.type },
+    body: file,
+  });
+  if (!putRes.ok) {
+    throw new Error("Tải ảnh lên kho lưu trữ thất bại. Vui lòng thử lại.");
   }
-  return false;
-}
 
-/**
- * // TODO(contract): POST /api/v1/events/:id/clone is missing in API_CONTRACT.md.
- */
-export async function cloneOrganizerEvent(id: string): Promise<string> {
-  const item = MOCK_ORGANIZER_EVENTS.find((e) => e.id === id);
-  if (!item) throw new Error("EVENT_NOT_FOUND");
-  const newId = `evt-clone-${Date.now()}`;
-  const cloned: OrganizerEventItem = {
-    ...item,
-    id: newId,
-    title: `${item.title} (Bản sao)`,
-    slug: `${item.slug}-clone-${Date.now()}`,
-    status: EventStatus.DRAFT,
-    ticketsSold: 0,
-    revenue: 0,
-    version: 1,
-  };
-  MOCK_ORGANIZER_EVENTS.unshift(cloned);
-  return newId;
+  const confirmed = ConfirmResponseSchema.parse(
+    await apiClient<unknown>("/uploads/event-image/confirm", {
+      method: "POST",
+      body: JSON.stringify({ key: presign.key }),
+    }),
+  );
+  return confirmed.publicUrl;
 }

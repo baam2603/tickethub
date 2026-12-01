@@ -7,14 +7,19 @@ export class BookingDomainError extends Error {
     readonly kind: BookingErrorKind,
     readonly code: string,
     message: string,
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "BookingDomainError";
   }
 }
 
-const err = (kind: BookingErrorKind, code: string, message: string) =>
-  new BookingDomainError(kind, code, message);
+const err = (
+  kind: BookingErrorKind,
+  code: string,
+  message: string,
+  details?: Record<string, unknown>,
+) => new BookingDomainError(kind, code, message, details);
 
 export const bookingErrors = {
   eventNotFound: () =>
@@ -108,5 +113,12 @@ export const bookingErrors = {
       "FORBIDDEN",
       "ACCESS_DENIED",
       "Bạn không có quyền truy cập đơn hàng này",
+    ),
+  activeHoldExists: (activeOrderId: string, activeOrderCode: string) =>
+    err(
+      "CONFLICT",
+      "ACTIVE_HOLD_EXISTS",
+      "Bạn đang có một phiên giữ chỗ chưa hoàn tất. Vui lòng thanh toán hoặc hủy phiên hiện tại trước khi giữ chỗ mới.",
+      { activeOrderId, activeOrderCode },
     ),
 };

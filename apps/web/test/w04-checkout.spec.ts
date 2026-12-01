@@ -39,8 +39,8 @@ test.beforeAll(async ({ request }) => {
   token = payload.data.accessToken;
   user = payload.data.user;
 });
-test.afterAll(async ({ request }) => {
-  for (const orderId of createdOrders)
+test.afterEach(async ({ request }) => {
+  for (const orderId of createdOrders.splice(0))
     await request.post(`${api}/booking/release`, {
       headers: headers(),
       data: { orderId },

@@ -13,7 +13,9 @@ import {
   seats,
   ticketTypes,
   tickets,
+  venueLayouts,
 } from "../../../database/schema";
+import { eventErrors } from "../domain/event.errors";
 import type {
   CreateEventRequest,
   EventRecord,
@@ -29,6 +31,7 @@ import type {
   EventReadRepository,
   EventRepository,
   OrganizerProfileLookup,
+  VenueZoneRule,
 } from "../domain/event.ports";
 
 export class DrizzleOrganizerProfileLookup implements OrganizerProfileLookup {
@@ -51,12 +54,66 @@ export class DrizzleEventRepository implements EventRepository {
     return Boolean(existing);
   }
 
+  async findVenueLayoutZoneRules(params: {
+    venueLayoutId?: string | undefined;
+    venueId?: string | undefined;
+    mapKey?: string | undefined;
+  }): Promise<Map<string, VenueZoneRule> | null> {
+    let layout: { venueId: string; defaultZones: unknown } | undefined;
+
+    if (params.venueLayoutId) {
+      layout = await db.query.venueLayouts.findFirst({
+        where: and(
+          eq(venueLayouts.id, params.venueLayoutId),
+          eq(venueLayouts.isActive, true),
+        ),
+        columns: { venueId: true, defaultZones: true },
+      });
+      if (!layout || (params.venueId && layout.venueId !== params.venueId)) {
+        throw eventErrors.venueLayoutNotFound();
+      }
+    } else if (params.mapKey) {
+      layout = await db.query.venueLayouts.findFirst({
+        where: and(
+          eq(venueLayouts.mapKey, params.mapKey),
+          eq(venueLayouts.isActive, true),
+        ),
+        columns: { venueId: true, defaultZones: true },
+      });
+    }
+
+    if (!layout || !Array.isArray(layout.defaultZones)) {
+      return null;
+    }
+
+    const rules = new Map<string, VenueZoneRule>();
+    for (const z of layout.defaultZones) {
+      if (!z || typeof z !== "object") continue;
+      const rec = z as Record<string, unknown>;
+      const zid = typeof rec.zoneId === "string" ? rec.zoneId.trim() : "";
+      const cap =
+        typeof rec.capacity === "number" && Number.isFinite(rec.capacity)
+          ? Math.floor(rec.capacity)
+          : 0;
+      if (zid && cap > 0) {
+        const rule: VenueZoneRule = { maxCapacity: cap };
+        if (typeof rec.isSeated === "boolean") {
+          rule.isSeated = rec.isSeated;
+        }
+        rules.set(zid, rule);
+      }
+    }
+    return rules.size > 0 ? rules : null;
+  }
+
   createWithTicketTypes(organizerId: string, dto: CreateEventRequest) {
     return db.transaction(async (tx) => {
       const [newEvent] = await tx
         .insert(events)
         .values({
           organizerId,
+          venueId: dto.venueId ?? null,
+          venueLayoutId: dto.venueLayoutId ?? null,
           title: dto.title,
           slug: dto.slug,
           description: dto.description,
@@ -65,6 +122,7 @@ export class DrizzleEventRepository implements EventRepository {
           venueName: dto.venueName,
           venueAddress: dto.venueAddress,
           city: dto.city,
+          mapKey: dto.mapKey ?? null,
           startTime: new Date(dto.startTime),
           endTime: new Date(dto.endTime),
           gateOpeningTime: new Date(dto.gateOpeningTime),
@@ -86,6 +144,7 @@ export class DrizzleEventRepository implements EventRepository {
             price: tt.price.toFixed(2),
             capacity: tt.capacity,
             isSeated: tt.isSeated,
+            mapZone: tt.mapZone ?? null,
             saleStartTime: new Date(tt.saleStartTime),
             saleEndTime: new Date(tt.saleEndTime),
             maxPerOrder: tt.maxPerOrder,

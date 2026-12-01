@@ -2,31 +2,35 @@ import { z } from "zod";
 import { RefundPolicyType } from "../constants/enums";
 
 export const TicketTypeInputSchema = z.object({
-  name: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(100),
   description: z.string().optional(),
-  price: z.number().min(0),
-  capacity: z.number().int().positive(),
+  price: z.number().min(0).max(100_000_000),
+  capacity: z.number().int().positive().max(100_000),
   isSeated: z.boolean().default(true),
+  mapZone: z.string().trim().min(1).max(50).optional(),
   saleStartTime: z.string().datetime(),
   saleEndTime: z.string().datetime(),
-  maxPerOrder: z.number().int().positive().default(6),
+  maxPerOrder: z.number().int().positive().max(6).default(6),
   sortOrder: z.number().int().default(0),
 });
 export type TicketTypeInput = z.infer<typeof TicketTypeInputSchema>;
 
 export const CreateEventRequestSchema = z.object({
-  title: z.string().min(3).max(255),
+  title: z.string().trim().min(3).max(255),
   slug: z
     .string()
     .min(3)
     .max(255)
     .regex(/^[a-z0-9-]+$/),
-  description: z.string().min(10),
-  category: z.string().min(2).max(50),
+  description: z.string().trim().min(10).max(2000),
+  category: z.string().trim().min(2).max(50),
   bannerUrl: z.string().url(),
-  venueName: z.string().min(2).max(255),
-  venueAddress: z.string().min(5),
-  city: z.string().min(2).max(100),
+  venueId: z.string().uuid().optional(),
+  venueLayoutId: z.string().uuid().optional(),
+  venueName: z.string().trim().min(2).max(255),
+  venueAddress: z.string().trim().min(5),
+  city: z.string().trim().min(2).max(100),
+  mapKey: z.string().trim().min(1).max(100).optional(),
   startTime: z.string().datetime(),
   endTime: z.string().datetime(),
   gateOpeningTime: z.string().datetime(),

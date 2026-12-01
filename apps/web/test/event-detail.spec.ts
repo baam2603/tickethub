@@ -97,7 +97,7 @@ test("Điện thoại: tiêu điểm bàn phím không nằm sau thanh mua vé",
   expect(target.y + target.height).toBeLessThanOrEqual(bar.y);
 });
 
-test("Khi cuộn, nội dung mờ dần dưới header; trang chủ giữ nguyên", async ({
+test("Khi cuộn, nội dung mờ dần dưới header; trang thường không dùng scrim", async ({
   page,
 }) => {
   const scrim = () =>
@@ -122,6 +122,12 @@ test("Khi cuộn, nội dung mờ dần dưới header; trang chủ giữ nguyê
   const card = (await page.getByRole("complementary").boundingBox())!;
   expect((await scrim()).bottom).toBeLessThanOrEqual(card.y);
   await page.goto("/");
+  await expect(
+    page.getByRole("navigation", { name: "Điều hướng chính" }),
+  ).toBeVisible();
+  await expect.poll(async () => (await scrim()).image).toContain("gradient");
+  expect((await scrim()).clicks).toBe("none");
+  await page.goto("/guide");
   await expect(
     page.getByRole("navigation", { name: "Điều hướng chính" }),
   ).toBeVisible();

@@ -36,10 +36,8 @@ test("Bộ lọc thể loại và thành phố lọc sự kiện thật", async 
   await page.getByRole("button", { name: "Tất cả", exact: true }).click();
   // Khi đang tải, React có thêm một bản sao ẩn của nội dung được stream.
   const city = page.getByTestId("city-filter").filter({ visible: true });
-  for (let i = 0; i < 4; i++) {
-    if ((await city.textContent())?.includes("Đà Nẵng")) break;
-    await city.click();
-  }
+  await city.click();
+  await page.getByRole("option", { name: "Đà Nẵng" }).click();
   await expect(city).toContainText("Đà Nẵng");
   await expect(card(/Chillies/).first()).toBeVisible();
   await expect(card(/VBA Finals/)).toHaveCount(0);
@@ -243,8 +241,9 @@ test("Tạo sự kiện trên màn 320px: ô ngày giờ đọc được", async
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/organizer/events/new");
   const labels = page.locator("button .truncate").filter({
-    hasText: /^(dd\/mm\/yyyy|HH:mm)$/,
+    hasText: /^Chọn ngày và giờ$/,
   });
+  await expect(labels).toHaveCount(2);
   await expect(labels.first()).toBeVisible();
   expect(
     await labels.evaluateAll(

@@ -4,9 +4,10 @@ import { Suspense, useState, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { MapPin, Calendar, ChevronDown, Navigation, X } from "lucide-react";
+import { MapPin, Calendar, Navigation, X } from "lucide-react";
 import type { PublicEvent } from "@tickethub/shared";
 import { formatVnd } from "@/shared/lib/format-vi";
+import { CustomSelect, type SelectOption } from "@/shared/ui/custom-select";
 import {
   dateFilterOptions,
   filterEventCards,
@@ -152,7 +153,7 @@ export function HomePage({ events }: { events: PublicEvent[] }) {
   const cards = useMemo(() => toEventCards(events, now), [events, now]);
 
   return (
-    <div className="bg-white">
+    <div className="bg-checkout-page pb-14">
       <SpotlightHero events={cards.slice(0, HERO_COUNT)} />
       <Suspense fallback={<div className="min-h-56" />}>
         <HomeContent cards={cards} now={now} />
@@ -199,19 +200,25 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
     );
   };
 
-  const cycleCity = () => {
-    setSelectedCity(
-      CITIES[(CITIES.indexOf(selectedCity) + 1) % CITIES.length]!,
-    );
-  };
+  const cityOptions = useMemo<SelectOption[]>(
+    () =>
+      CITIES.map((city) => ({
+        value: city ?? "",
+        label: city ?? "Toàn quốc",
+      })),
+    [],
+  );
 
-  const cycleDate = () => {
-    const order = dateFilterOptions(cards);
-    setSelectedDate(order[(order.indexOf(selectedDate) + 1) % order.length]!);
-  };
+  const dateOptions = useMemo<SelectOption[]>(
+    () =>
+      dateFilterOptions(cards).map((opt) => ({
+        value: opt,
+        label: dateLabel(opt, now),
+      })),
+    [cards, now],
+  );
 
   const cityButtonLabel = selectedCity ?? "Toàn quốc";
-  const dateButtonLabel = dateLabel(selectedDate, now);
 
   // Tap su kien sau bo loc, dung chung cho moi muc ben duoi.
   const filteredPool = useMemo(
@@ -275,39 +282,35 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
             type="button"
             onClick={() => setSelectedCity("TP. Hồ Chí Minh")}
             aria-label="Vị trí của tôi"
-            className="size-9 rounded-[8px] bg-primary hover:bg-primary-strong text-white flex items-center justify-center transition-colors shrink-0"
+            className="size-11 rounded-full bg-primary hover:bg-primary-strong text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
             <Navigation className="size-4 fill-current" />
           </button>
 
-          <button
-            type="button"
-            onClick={cycleCity}
-            data-testid="city-filter"
-            className="h-9 px-3 rounded-[8px] border-[1.5px] border-primary bg-accent/50 text-primary text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
-          >
-            <MapPin className="size-3.5" />
-            <span>{cityButtonLabel}</span>
-            <ChevronDown className="size-3.5" />
-          </button>
+          <CustomSelect
+            value={selectedCity ?? ""}
+            onChange={(val) =>
+              setSelectedCity((val || null) as (typeof CITIES)[number])
+            }
+            options={cityOptions}
+            leadingIcon={MapPin}
+            ariaLabel="Lọc theo thành phố"
+            testId="city-filter"
+            surface
+          />
 
-          <button
-            type="button"
-            onClick={cycleDate}
-            className={`h-9 px-3 rounded-[8px] text-[13px] inline-flex items-center gap-1.5 transition-colors ${
-              selectedDate !== "ALL"
-                ? "border-[1.5px] border-primary bg-accent/50 text-primary font-semibold"
-                : "border border-[#dfe3e5] bg-white text-[#141d23] font-medium hover:border-[#868f97]"
-            }`}
-          >
-            <Calendar className="size-3.5 text-[#606970]" />
-            <span>{dateButtonLabel}</span>
-            <ChevronDown className="size-3.5 text-[#606970]" />
-          </button>
+          <CustomSelect
+            value={selectedDate}
+            onChange={(val) => setSelectedDate(val as DateFilter)}
+            options={dateOptions}
+            leadingIcon={Calendar}
+            ariaLabel="Lọc theo ngày"
+            surface
+          />
 
           <span
             aria-hidden="true"
-            className="h-5 w-px bg-[#dfe3e5] mx-1.5 hidden sm:inline-block"
+            className="h-5 w-px bg-checkout-border mx-1.5 hidden sm:inline-block"
           />
 
           {(
@@ -324,10 +327,10 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
                 key={genre.code}
                 type="button"
                 onClick={() => setSelectedCategory(genre.code)}
-                className={`h-9 px-3.5 rounded-[8px] text-[13px] transition-colors ${
+                className={`h-11 px-4 rounded-full text-[15px] font-semibold outline-none transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-reduce:transition-none ${
                   isActive
-                    ? "border-[1.5px] border-primary bg-accent/50 text-primary font-semibold"
-                    : "border border-[#dfe3e5] bg-white text-[#141d23] font-medium hover:border-[#868f97]"
+                    ? "bg-foreground text-background shadow-md"
+                    : "bg-background text-foreground shadow-md ring-1 ring-inset ring-control-border hover:bg-muted"
                 }`}
               >
                 {genre.label}

@@ -89,10 +89,10 @@ export function IdentifierStep({ flow }: { flow: AuthFlow }) {
                 required
                 aria-required="true"
                 placeholder="Ví dụ: nguyenan@example.com"
-                className={`h-12 pl-11 pr-3.5 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-colors ${
+                className={`h-12 pl-11 pr-3.5 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 transition-colors ${
                   idErrors.identifier
-                    ? "border-destructive focus-visible:border-destructive"
-                    : "border border-muted-foreground hover:border-foreground"
+                    ? "border border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20"
+                    : "border border-control-border hover:border-foreground focus-visible:border-primary focus-visible:ring-primary/20"
                 }`}
                 aria-invalid={!!idErrors.identifier}
                 aria-describedby={

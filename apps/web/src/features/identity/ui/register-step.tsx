@@ -120,10 +120,10 @@ export function RegisterStep({ flow }: { flow: AuthFlow }) {
                   required
                   aria-required="true"
                   placeholder="Ví dụ: Nguyễn Văn An"
-                  className={`h-12 pl-11 pr-3.5 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-colors ${
+                  className={`h-12 pl-11 pr-3.5 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 transition-colors ${
                     regErrors.fullName
-                      ? "border-destructive focus-visible:border-destructive"
-                      : "border border-muted-foreground hover:border-foreground"
+                      ? "border border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20"
+                      : "border border-control-border hover:border-foreground focus-visible:border-primary focus-visible:ring-primary/20"
                   }`}
                   aria-invalid={!!regErrors.fullName}
                   aria-describedby={
@@ -164,7 +164,7 @@ export function RegisterStep({ flow }: { flow: AuthFlow }) {
                     required
                     aria-required="true"
                     placeholder="Ví dụ: Công ty Giải trí & Sự kiện ABC"
-                    className="h-12 pl-11 pr-3.5 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-colors border border-muted-foreground hover:border-foreground"
+                    className="h-12 pl-11 pr-3.5 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors border border-control-border hover:border-foreground"
                   />
                 </div>
               </div>
@@ -190,10 +190,10 @@ export function RegisterStep({ flow }: { flow: AuthFlow }) {
                   required
                   aria-required="true"
                   placeholder="Nhập mật khẩu"
-                  className={`h-12 pl-11 pr-11 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-colors ${
+                  className={`h-12 pl-11 pr-11 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 transition-colors ${
                     regErrors.password
-                      ? "border-destructive focus-visible:border-destructive"
-                      : "border border-muted-foreground hover:border-foreground"
+                      ? "border border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20"
+                      : "border border-control-border hover:border-foreground focus-visible:border-primary focus-visible:ring-primary/20"
                   }`}
                   aria-invalid={!!regErrors.password}
                   aria-describedby={

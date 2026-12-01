@@ -44,6 +44,7 @@ export function SpotlightHero({ events }: { events: EventCard[] }) {
 
   return (
     <section
+      id="home-spotlight-hero"
       aria-roledescription="carousel"
       aria-label="Sự kiện nổi bật"
       onMouseEnter={() => setPaused(true)}

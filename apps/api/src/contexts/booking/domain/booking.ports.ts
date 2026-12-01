@@ -14,6 +14,11 @@ import type {
 /** Thao tac ghi trong mot Database Transaction duy nhat cua luong giu cho / huy / quet het han. */
 export interface BookingTransaction {
   lockEventForBooking(eventId: string): Promise<{ status: string } | null>;
+  /** Khoa theo userId va kiem tra xem nguoi mua da co phien giu cho PENDING con han hay chua. */
+  findActivePendingOrderForUser(
+    userId: string,
+    now: Date,
+  ): Promise<{ id: string; orderCode: string } | null>;
   // --- Giu cho ---
   /** Khoa ghe chi dinh theo id tang dan (FOR UPDATE). */
   lockSeatsById(
@@ -70,6 +75,8 @@ export interface BookingTransaction {
 
   // --- Quet het han ---
   sweepExpired(now: Date): Promise<ExpirySweepResult>;
+  /** Xoa cung cac don giu cho tam (CANCELLED/EXPIRED) qua han va khong co giao dich thanh toan. */
+  pruneStaleUnpaidHolds(olderThan: Date): Promise<number>;
 }
 
 export interface BookingUnitOfWork {
@@ -101,4 +108,10 @@ export interface InventoryNotifier {
     status: "HELD" | "AVAILABLE",
     expiresAt: string | null,
   ): Promise<void>;
+}
+
+export const BOOKING_HOLD_RATE_LIMITER = Symbol("BOOKING_HOLD_RATE_LIMITER");
+
+export interface BookingHoldRateLimiter {
+  consume(userId: string): Promise<{ allowed: boolean; retryAfterMs: number }>;
 }

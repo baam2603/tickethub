@@ -54,7 +54,7 @@ export function MyTicketsLink({
         "flex size-11 items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition-colors motion-reduce:transition-none sm:w-auto sm:px-4",
         current
           ? "bg-foreground text-background"
-          : "bg-fill hover:bg-fill-hover",
+          : "bg-fill text-foreground hover:bg-fill-hover",
         className,
       )}
     >

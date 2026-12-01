@@ -106,10 +106,10 @@ export function PasswordStep({ flow }: { flow: AuthFlow }) {
                   required
                   aria-required="true"
                   placeholder="Nhập mật khẩu"
-                  className={`h-12 pl-11 pr-11 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-colors ${
+                  className={`h-12 pl-11 pr-11 rounded-lg text-base bg-background text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 transition-colors ${
                     passErrors.password || loginError
-                      ? "border-destructive focus-visible:border-destructive"
-                      : "border border-muted-foreground hover:border-foreground"
+                      ? "border border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20"
+                      : "border border-control-border hover:border-foreground focus-visible:border-primary focus-visible:ring-primary/20"
                   }`}
                   aria-invalid={!!passErrors.password || !!loginError}
                   aria-describedby={

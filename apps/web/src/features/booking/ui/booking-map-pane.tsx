@@ -21,11 +21,11 @@ export function BookingMapPane({
   } = vm;
 
   return (
-    <div className="w-full lg:w-[58%] xl:w-[62%] h-[42vh] lg:h-full relative border-b lg:border-b-0 lg:border-r border-[#dfe3e5] bg-[#f8fafc] flex flex-col">
+    <div className="w-full lg:w-[58%] xl:w-[62%] h-[42vh] lg:h-full relative border-b lg:border-b-0 lg:border-r border-checkout-border bg-checkout-page flex flex-col">
       {/* Active section filter badge if selected */}
       {activeZoneId && (
-        <div className="absolute top-4 left-4 z-20 flex items-center gap-2 bg-white px-3 py-1.5 rounded-[8px] border border-[#dfe3e5] shadow-xs text-[12px]">
-          <span className="text-[#606970]">Đang lọc:</span>
+        <div className="absolute top-4 left-4 z-20 flex items-center gap-2 bg-white px-3 py-1.5 rounded-[8px] border border-control-border shadow-sm text-[12px]">
+          <span className="text-foreground/75">Đang lọc:</span>
           <strong className="text-primary font-bold">
             {zoneInfoMap[activeZoneId]?.name || `Khu ${activeZoneId}`}
           </strong>
@@ -33,7 +33,7 @@ export function BookingMapPane({
             type="button"
             onClick={() => setActiveZoneId(null)}
             aria-label="Xóa bộ lọc khu vực"
-            className="size-5 rounded-full hover:bg-[#eff1f2] flex items-center justify-center text-[#606970]"
+            className="size-5 rounded-full hover:bg-fill flex items-center justify-center text-foreground/75 hover:text-foreground"
           >
             <X className="size-3.5" />
           </button>

@@ -20,9 +20,15 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { orderTone } from "../domain/order-list";
 
+const TICKET_FILTER_STATUSES: OrderStatus[] = [
+  OrderStatus.PAID,
+  OrderStatus.REFUNDED,
+  OrderStatus.PAYMENT_EXPIRED_REFUND_PENDING,
+];
+
 const FILTERS = [
   { value: "", label: "Tất cả" },
-  ...Object.values(OrderStatus).map((value) => ({
+  ...TICKET_FILTER_STATUSES.map((value) => ({
     value,
     label: orderStatusLabel[value],
   })),
@@ -123,13 +129,23 @@ export default function OrdersPage() {
     retry: false,
   });
   // Đơn mới tạo đẩy đơn cũ sang trang sau, nên lọc trùng theo id.
-  const orders = query.data && [
+  const allOrders = query.data && [
     ...new Map(
       query.data.pages
         .flatMap((page) => page.data)
         .map((order) => [order.id, order]),
     ).values(),
   ];
+  // Tách phiên giữ chỗ tạm đang chờ thanh toán lên đầu, không trộn vào danh sách vé đã mua.
+  const activeHolds =
+    !status && allOrders
+      ? allOrders.filter((order) => order.status === OrderStatus.PENDING)
+      : [];
+  const orders =
+    allOrders &&
+    (!status
+      ? allOrders.filter((order) => order.status !== OrderStatus.PENDING)
+      : allOrders);
 
   // Vị trí đơn mới đầu tiên của lần "Xem thêm" đang chờ.
   const pendingFocus = useRef<number | null>(null);
@@ -170,6 +186,35 @@ export default function OrdersPage() {
           />
         </div>
       </div>
+      {activeHolds.length > 0 && (
+        <div className={`${CARD} px-6 py-4`}>
+          <p className="text-[13px] font-semibold text-warning">
+            Đang giữ chỗ tạm
+          </p>
+          <ul className="mt-2 divide-y divide-border">
+            {activeHolds.map((hold) => (
+              <li
+                key={hold.id}
+                className="flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold">
+                    {hold.eventTitle}
+                  </p>
+                  <p className="text-[13px] text-muted-foreground tabular-nums">
+                    {dateTime(hold.eventStartTime)} · {hold.ticketCount} vé
+                  </p>
+                </div>
+                <Button asChild className="shrink-0">
+                  <Link href={`/checkout?orderId=${hold.id}`}>
+                    Tiếp tục thanh toán
+                  </Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {query.isPending ? (
         <Loading />
       ) : !orders ? (

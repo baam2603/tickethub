@@ -28,7 +28,7 @@ export function OrganizerHeader() {
 
   return (
     <SiteHeader
-      className="sticky top-0 z-30"
+      className="sticky top-0 z-30 pb-2 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-5 before:-z-10 before:bg-linear-to-b before:from-checkout-page before:from-60% before:to-transparent"
       logoClassName="max-[359px]:text-[17px]"
       center={
         <div className="flex items-center sm:gap-2">

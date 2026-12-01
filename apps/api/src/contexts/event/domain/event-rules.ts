@@ -1,6 +1,7 @@
 import { EventStatus, OrganizerStatus } from "@tickethub/shared";
 import { eventErrors } from "./event.errors";
 import type {
+  CreateEventRequest,
   EventRecord,
   EventUpdatePatch,
   EventWithTicketTypes,
@@ -15,6 +16,71 @@ import type {
   TicketTypeRecord,
   UpdateEventDto,
 } from "./event.models";
+
+import type { VenueZoneRule } from "./event.ports";
+
+const MIN_EVENT_DURATION_MS = 30 * 60 * 1000;
+const MAX_EVENT_DURATION_MS = 14 * 24 * 60 * 60 * 1000;
+const DEFAULT_EXTRA_ZONE_MAX_CAPACITY = 1000;
+
+/** Kiem tra lich su kien hop le truoc khi tao moi. */
+export function assertValidCreateEventSchedule(
+  dto: Pick<CreateEventRequest, "startTime" | "endTime">,
+  now: Date,
+  options: { allowPastStart?: boolean } = {},
+): void {
+  const startMs = new Date(dto.startTime).getTime();
+  const endMs = new Date(dto.endTime).getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    throw eventErrors.invalidSchedule(
+      "Thời gian bắt đầu hoặc kết thúc không hợp lệ",
+    );
+  }
+  if (!options.allowPastStart && startMs <= now.getTime()) {
+    throw eventErrors.invalidSchedule("Thời gian bắt đầu phải ở tương lai");
+  }
+  if (endMs <= startMs) {
+    throw eventErrors.invalidSchedule(
+      "Thời gian kết thúc phải sau thời gian bắt đầu",
+    );
+  }
+  const durationMs = endMs - startMs;
+  if (durationMs < MIN_EVENT_DURATION_MS) {
+    throw eventErrors.invalidSchedule(
+      "Thời lượng sự kiện phải tối thiểu 30 phút",
+    );
+  }
+  if (durationMs > MAX_EVENT_DURATION_MS) {
+    throw eventErrors.invalidSchedule("Thời lượng sự kiện tối đa 14 ngày");
+  }
+}
+
+/** Kiem tra ten hang ve duy nhat, tran suc chua va ap dung loai ghe ngoi/ve dung tu DB. */
+export function resolveAndValidateTicketTypes(
+  ticketTypes: CreateEventRequest["ticketTypes"],
+  zoneRules: Map<string, VenueZoneRule> | null,
+): CreateEventRequest["ticketTypes"] {
+  const seen = new Set<string>();
+  return ticketTypes.map((tt) => {
+    const key = tt.name.trim().toLowerCase();
+    if (seen.has(key)) {
+      throw eventErrors.duplicateTicketTypeName(tt.name.trim());
+    }
+    seen.add(key);
+
+    if (tt.mapZone && zoneRules) {
+      const rule = zoneRules.get(tt.mapZone);
+      const cap = rule?.maxCapacity ?? DEFAULT_EXTRA_ZONE_MAX_CAPACITY;
+      if (tt.capacity > cap) {
+        throw eventErrors.zoneCapacityExceeded(tt.name.trim(), cap);
+      }
+      if (rule && typeof rule.isSeated === "boolean") {
+        return { ...tt, isSeated: rule.isSeated };
+      }
+    }
+    return tt;
+  });
+}
 
 /** Ban to chuc phai co ho so va da duoc quan tri vien phe duyet. */
 export function assertVerifiedOrganizer(

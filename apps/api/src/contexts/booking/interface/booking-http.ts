@@ -17,6 +17,7 @@ export async function mapBookingErrors<T>(work: () => Promise<T>): Promise<T> {
       error: {
         code: err.code,
         message: err.message,
+        ...(err.details ? { details: err.details } : {}),
         timestamp: new Date().toISOString(),
       },
     };

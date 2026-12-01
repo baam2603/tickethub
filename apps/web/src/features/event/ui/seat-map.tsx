@@ -14,6 +14,7 @@ export interface SeatMapProps {
     string,
     { name: string; minPrice: number; count: number }
   >;
+  allowUnconfiguredZones?: boolean;
   onSelectZone: (zoneId: string | null) => void;
   onHoverZone: (zoneId: string | null) => void;
 }
@@ -27,6 +28,7 @@ function SeatMapView({
   activeZoneId,
   hoveredZoneId,
   zoneInfoMap = {},
+  allowUnconfiguredZones = false,
   onSelectZone,
   onHoverZone,
 }: SeatMapProps) {
@@ -149,23 +151,38 @@ function SeatMapView({
       const target = (e.target as Element).closest("[data-zone]");
       if (target) {
         const zid = target.getAttribute("data-zone");
-        if (zid && zoneInfoMap[zid] && zoneInfoMap[zid].count > 0) {
-          onHoverZone(zid);
-          const rect = canvasRef.current?.getBoundingClientRect();
-          if (rect) {
-            setTooltip({
-              price: zoneInfoMap[zid].minPrice,
-              x: e.clientX - rect.left,
-              y: e.clientY - rect.top,
-            });
+        if (zid && zid !== "11448" && zid !== "885") {
+          if (zoneInfoMap[zid] && zoneInfoMap[zid].count > 0) {
+            onHoverZone(zid);
+            const rect = canvasRef.current?.getBoundingClientRect();
+            if (rect) {
+              setTooltip({
+                price: zoneInfoMap[zid].minPrice,
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top,
+              });
+            }
+            return;
           }
-          return;
+          if (allowUnconfiguredZones) {
+            onHoverZone(zid);
+            setTooltip(null);
+            return;
+          }
         }
       }
       onHoverZone(null);
       setTooltip(null);
     },
-    [isDragging, onHoverZone, zoneInfoMap, zoom, viewportSize, mapData.viewBox],
+    [
+      isDragging,
+      onHoverZone,
+      zoneInfoMap,
+      allowUnconfiguredZones,
+      zoom,
+      viewportSize,
+      mapData.viewBox,
+    ],
   );
 
   // Mouseup must bubble from the minimap so canvas drags always finish.
@@ -241,10 +258,10 @@ function SeatMapView({
     const target = (e.target as Element).closest("[data-zone]");
     if (target) {
       const zid = target.getAttribute("data-zone");
-      if (zid) {
+      if (zid && zid !== "11448" && zid !== "885") {
         const info = zoneInfoMap[zid];
-        // Do not allow selecting sold out / unavailable zones
-        if (!info || info.count <= 0) {
+        // Do not allow selecting sold out / unavailable zones unless editor mode
+        if (!allowUnconfiguredZones && (!info || info.count <= 0)) {
           return;
         }
         onSelectZone(activeZoneId === zid ? null : zid);
@@ -255,20 +272,25 @@ function SeatMapView({
     onSelectZone(null);
   };
 
+  const safeZoneAttr = (id: string | null | undefined) =>
+    id && /^[a-zA-Z0-9_-]+$/.test(id) ? id : null;
+  const safeHoveredZoneId = safeZoneAttr(hoveredZoneId);
+  const safeActiveZoneId = safeZoneAttr(activeZoneId);
+
   return (
     <div
       ref={containerRef}
       role="region"
       aria-label="Sơ đồ khán đài tương tác"
-      className="relative w-full h-full bg-muted overflow-hidden select-none flex flex-col font-sans"
+      className="relative w-full h-full bg-checkout-page overflow-hidden select-none flex flex-col font-sans"
     >
       {/* Floating Toolbar: Zoom & Reset */}
-      <div className="absolute top-4 right-4 z-20 flex flex-col rounded-md bg-background border border-border shadow-xs overflow-hidden">
+      <div className="absolute top-4 right-4 z-20 flex flex-col rounded-md bg-background border border-control-border shadow-sm overflow-hidden">
         <button
           type="button"
           onClick={handleZoomIn}
           aria-label="Phóng to"
-          className="size-8 flex items-center justify-center text-foreground hover:bg-muted transition-colors border-b border-border"
+          className="size-8 flex items-center justify-center text-foreground hover:bg-fill transition-colors border-b border-checkout-border"
         >
           <Plus className="size-3.5" />
         </button>
@@ -276,7 +298,7 @@ function SeatMapView({
           type="button"
           onClick={handleZoomOut}
           aria-label="Thu nhỏ"
-          className="size-8 flex items-center justify-center text-foreground hover:bg-muted transition-colors border-b border-border"
+          className="size-8 flex items-center justify-center text-foreground hover:bg-fill transition-colors border-b border-checkout-border"
         >
           <Minus className="size-3.5" />
         </button>
@@ -284,7 +306,7 @@ function SeatMapView({
           type="button"
           onClick={handleReset}
           aria-label="Căn giữa toàn cảnh"
-          className="size-8 flex items-center justify-center text-foreground hover:bg-muted transition-colors"
+          className="size-8 flex items-center justify-center text-foreground hover:bg-fill transition-colors"
         >
           <Maximize2 className="size-3" />
         </button>
@@ -317,11 +339,10 @@ function SeatMapView({
               top: `${tooltip.y - 12}px`,
               pointerEvents: "none",
             }}
-            className="absolute z-30 transform -translate-x-1/2 -translate-y-full bg-white text-primary font-bold text-[13px] px-3 py-1 rounded-[6px] shadow-md border border-border whitespace-nowrap pointer-events-none select-none"
+            className="absolute z-30 transform -translate-x-1/2 -translate-y-full bg-foreground text-background font-bold text-[13px] px-3 py-1 rounded-[6px] shadow-md whitespace-nowrap pointer-events-none select-none"
           >
             {formatVnd(tooltip.price)}
-            <div className="absolute left-1/2 top-full -translate-x-1/2 -mt-[1px] w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-border" />
-            <div className="absolute left-1/2 top-full -translate-x-1/2 -mt-[2px] w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-white" />
+            <div className="absolute left-1/2 top-full -translate-x-1/2 -mt-[1px] w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-foreground" />
           </div>
         )}
 
@@ -360,26 +381,26 @@ function SeatMapView({
           }
           g[data-zone="11448"] .sec,
           g[data-zone="885"] .sec {
-            fill: var(--secondary) !important;
-            stroke: var(--border) !important;
+            fill: var(--fill-hover) !important;
+            stroke: var(--control-border) !important;
             cursor: not-allowed !important;
-            opacity: 0.6 !important;
+            opacity: 0.85 !important;
           }
           g[data-zone="11448"] text,
           g[data-zone="885"] text {
             fill: var(--muted-foreground) !important;
-            font-weight: 500 !important;
+            font-weight: 600 !important;
           }
           g[data-zone] {
-            cursor: default;
+            cursor: ${allowUnconfiguredZones ? "pointer" : "default"};
           }
           g[data-zone] .sec {
-            fill: var(--background);
-            stroke: var(--border);
-            stroke-width: 2px;
-            cursor: not-allowed;
+            fill: var(--fill-hover);
+            stroke: var(--control-border);
+            stroke-width: 2.5px;
+            cursor: ${allowUnconfiguredZones ? "pointer" : "not-allowed"};
             transition: all 0.15s ease;
-            opacity: 0.65;
+            opacity: 0.85;
           }
           g[data-zone] text {
             fill: var(--muted-foreground);
@@ -389,6 +410,7 @@ function SeatMapView({
             user-select: none;
           }
           ${Object.keys(zoneInfoMap)
+            .filter((zid) => /^[a-zA-Z0-9_-]+$/.test(zid))
             .map((zid) => {
               const info = zoneInfoMap[zid];
               if (!info || info.count <= 0) {
@@ -397,15 +419,15 @@ function SeatMapView({
             cursor: not-allowed !important;
           }
           g[data-zone="${zid}"] .sec {
-            fill: var(--secondary) !important;
-            stroke: var(--border) !important;
-            stroke-width: 2px !important;
+            fill: var(--fill-hover) !important;
+            stroke: var(--control-border) !important;
+            stroke-width: 2.5px !important;
             cursor: not-allowed !important;
-            opacity: 0.6 !important;
+            opacity: 0.85 !important;
           }
           g[data-zone="${zid}"] text {
             fill: var(--muted-foreground) !important;
-            font-weight: 500 !important;
+            font-weight: 600 !important;
           }
                 `;
               }
@@ -428,16 +450,17 @@ function SeatMapView({
             })
             .join("\n")}
           ${
-            hoveredZoneId &&
-            zoneInfoMap[hoveredZoneId] &&
-            zoneInfoMap[hoveredZoneId].count > 0
+            safeHoveredZoneId &&
+            (allowUnconfiguredZones ||
+              (zoneInfoMap[safeHoveredZoneId] &&
+                zoneInfoMap[safeHoveredZoneId].count > 0))
               ? `
-            g[data-zone="${hoveredZoneId}"] .sec {
-              fill: var(--ring) !important;
-              stroke: var(--accent-foreground) !important;
+            g[data-zone="${safeHoveredZoneId}"] .sec {
+              fill: var(--primary) !important;
+              stroke: var(--primary-strong) !important;
               stroke-width: 6px !important;
             }
-            g[data-zone="${hoveredZoneId}"] text {
+            g[data-zone="${safeHoveredZoneId}"] text {
               fill: var(--primary-foreground) !important;
               font-weight: 800 !important;
             }
@@ -445,18 +468,18 @@ function SeatMapView({
               : ""
           }
           ${
-            activeZoneId
+            safeActiveZoneId
               ? `
-            g[data-zone]:not([data-zone="${activeZoneId}"]) {
-              opacity: 0.35;
+            g[data-zone]:not([data-zone="${safeActiveZoneId}"]) {
+              opacity: 0.4;
             }
-            g[data-zone="${activeZoneId}"] .sec {
-              fill: var(--primary) !important;
-              stroke: var(--accent-foreground) !important;
+            g[data-zone="${safeActiveZoneId}"] .sec {
+              fill: var(--foreground) !important;
+              stroke: var(--primary-foreground) !important;
               stroke-width: 7px !important;
               opacity: 1 !important;
             }
-            g[data-zone="${activeZoneId}"] text {
+            g[data-zone="${safeActiveZoneId}"] text {
               fill: var(--primary-foreground) !important;
               font-weight: 800 !important;
             }
@@ -464,7 +487,7 @@ function SeatMapView({
               : ""
           }
           .stage {
-            fill: var(--venue-stage) !important;
+            fill: var(--surface-dark) !important;
           }
           .stage-label {
             fill: var(--primary-foreground) !important;

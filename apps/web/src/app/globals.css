@@ -154,3 +154,83 @@
     animation: none;
   }
 }
+
+/* Sơ đồ phân khu tương tác ở trang chi tiết sự kiện */
+.event-zone-map g[data-zone] .sec {
+  fill: var(--background);
+  stroke: var(--border);
+  stroke-width: 6px;
+  opacity: 0.7;
+  transition:
+    fill 150ms ease,
+    opacity 150ms ease;
+}
+
+.event-zone-map g[data-zone] text {
+  pointer-events: none;
+  fill: var(--muted-foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-weight: 600;
+}
+
+.event-zone-map g[data-zone-mapped] {
+  cursor: pointer;
+}
+
+.event-zone-map g[data-zone-mapped] .sec {
+  fill: var(--accent);
+  stroke: var(--ring);
+  stroke-width: 8px;
+  opacity: 1;
+}
+
+.event-zone-map g[data-zone-mapped] text {
+  fill: var(--accent-foreground);
+}
+
+.event-zone-map g[data-zone-soldout] {
+  cursor: not-allowed;
+}
+
+.event-zone-map g[data-zone-soldout] .sec {
+  fill: var(--secondary);
+  stroke: var(--border);
+  opacity: 0.6;
+}
+
+.event-zone-map g[data-zone-dim] {
+  opacity: 0.3;
+}
+
+.event-zone-map g[data-zone-active] .sec {
+  fill: var(--primary);
+  stroke: var(--primary-strong);
+  stroke-width: 12px;
+  opacity: 1;
+}
+
+.event-zone-map g[data-zone-active] text {
+  fill: var(--primary-foreground);
+}
+
+.event-zone-map .stage {
+  fill: var(--venue-stage);
+}
+
+.event-zone-map .stage-label {
+  fill: var(--primary-foreground);
+}
+
+.event-zone-map .pitch {
+  fill: var(--venue-pitch);
+}
+
+.event-zone-map .pitch-mark {
+  stroke: var(--venue-pitch-stroke);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-zone-map g[data-zone] .sec {
+    transition: none;
+  }
+}

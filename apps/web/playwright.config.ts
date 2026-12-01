@@ -18,6 +18,8 @@ if (process.env.GITHUB_ACTIONS === "true") {
     VNPAY_TMN_CODE: "W04LOCALTEST",
     VNPAY_HASH_SECRET: "w04-local-signature-fixture-only",
     ENABLE_VNPAY_IPN_PROCESSING: "true",
+    BOOKING_HOLD_RL_5M: "100",
+    BOOKING_HOLD_RL_1H: "500",
   });
 }
 

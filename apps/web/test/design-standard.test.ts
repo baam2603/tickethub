@@ -24,12 +24,25 @@ const STANDARD_FILES = [
   ...["site-header", "logo", "flow-shell"].map(
     (name) => `shared/ui/${name}.tsx`,
   ),
-  ...["account-menu", "header-actions"].map(
-    (name) => `features/identity/ui/${name}.tsx`,
-  ),
+  ...[
+    "account-menu",
+    "header-actions",
+    "forgot-password-page",
+    "verify-email-page",
+  ].map((name) => `features/identity/ui/${name}.tsx`),
   "features/booking/ui/booking-header.tsx",
+  "features/booking/ui/checkout-drawer.tsx",
   "features/organizer/ui/organizer-header.tsx",
+  ...[
+    "events-page",
+    "events-header",
+    "events-summary-strip",
+    "events-toolbar",
+    "events-table-views",
+    "new-event-page",
+  ].map((name) => `features/organizer/ui/${name}.tsx`),
   "features/event/ui/event-detail-page.tsx",
+  "features/event/ui/event-tickets-section.tsx",
   ...["public-header", "header-search"].map(
     (name) => `features/event/ui/${name}.tsx`,
   ),

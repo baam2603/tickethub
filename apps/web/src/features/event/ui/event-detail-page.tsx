@@ -2,23 +2,16 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import type { PublicEvent } from "@tickethub/shared";
 import { EventPoster } from "./event-poster";
+import { EventTicketsSection } from "./event-tickets-section";
 import { formatVnd } from "@/shared/lib/format-vi";
 import { cn } from "@/shared/lib/utils";
-import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import {
-  availabilityLabel,
   formatEventDateTime,
-  remainingTickets,
   saleState,
-  type AvailabilityLabel,
   type SaleState,
 } from "../domain/event-format";
-
-const AVAILABILITY_TONE: Record<
-  AvailabilityLabel,
-  "success" | "warning" | "neutral"
-> = { "Còn vé": "success", "Sắp hết": "warning", "Hết vé": "neutral" };
+import { eventMapKey } from "../domain/ticket-listings";
 
 const SALE: Record<SaleState, { button: string; note: string }> = {
   open: {
@@ -82,96 +75,98 @@ export function EventDetailPage({ event }: { event: PublicEvent }) {
   const price = cheapest === undefined ? "Chưa công bố" : formatVnd(cheapest);
   const state = saleState(ticketTypes);
   const bookingHref = `/events/${event.id}/booking`;
-  const mapSrc = `https://maps.google.com/maps?q=${encodeURIComponent(
+  const mapKey = eventMapKey(event);
+  const venueQuery = encodeURIComponent(
     `${event.venueName}, ${event.venueAddress}`,
-  )}&output=embed`;
+  );
+  const mapSrc = `https://maps.google.com/maps?q=${venueQuery}&output=embed`;
+  const mapsUrl = `https://maps.google.com/?q=${venueQuery}`;
 
   return (
-    <article className="bg-checkout-page pt-22 pb-8">
-      <div className="mx-auto max-w-252 px-4 sm:px-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex min-w-0 flex-col gap-4">
-            <section className="overflow-hidden rounded-3xl bg-background shadow-sheet">
-              <div className="relative h-50 bg-muted sm:h-90">
-                <EventPoster
-                  event={event}
-                  sizes="(min-width: 1024px) 616px, 100vw"
-                  labeled
-                  eager
-                />
-              </div>
-              <div className="p-6 break-words">
-                <p className="text-[13px] text-muted-foreground">
-                  {event.category}
-                </p>
-                <h1 className="text-[28px] leading-tight font-semibold tracking-tight">
-                  {event.title}
-                </h1>
-                <p className="mt-3 font-semibold">
+    <article className="bg-checkout-page pb-8">
+      {/* Dải đầu trang tối màu, giữ ảnh poster nhỏ gọn sắc nét để không vỡ hạt */}
+      <section
+        id="event-stage-hero"
+        className="bg-surface-dark pt-24 pb-8 text-background sm:pt-26 sm:pb-10"
+      >
+        <div className="mx-auto grid max-w-252 grid-cols-[minmax(0,1fr)] items-center gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <span className="inline-flex h-6 items-center rounded-full bg-background/12 px-3 text-[13px] font-semibold text-background/90">
+              {event.category} · {event.city}
+            </span>
+            <h1 className="mt-3 text-[28px] leading-tight font-semibold tracking-tight">
+              {event.title}
+            </h1>
+
+            <div className="mt-5 grid gap-4 border-t border-background/12 pt-5 sm:grid-cols-2">
+              <div className="min-w-0">
+                <p className="text-[13px] text-background/60">Thời gian</p>
+                <p className="mt-0.5 font-semibold">
                   {formatEventDateTime(event.startTime)}
                 </p>
-                <p className="text-muted-foreground">
+                <p className="text-[13px] text-background/70">
                   Mở cửa {formatEventDateTime(event.gateOpeningTime)}
                 </p>
-                <p className="mt-3 font-semibold">{event.venueName}</p>
-                <p className="text-muted-foreground">
+              </div>
+              <div className="min-w-0">
+                <p className="text-[13px] text-background/60">Địa điểm</p>
+                <p className="mt-0.5 font-semibold">{event.venueName}</p>
+                <p className="text-[13px] text-background/70">
                   {event.venueAddress}, {event.city}
                 </p>
-                {event.description && (
-                  <p className="mt-4 whitespace-pre-line">
-                    {event.description}
-                  </p>
-                )}
               </div>
-            </section>
+            </div>
+          </div>
 
-            <section aria-labelledby="tickets" className={CARD}>
-              <h2 id="tickets" className={HEADING}>
-                Hạng vé
-              </h2>
-              <p className="text-[13px] text-muted-foreground">
-                Chọn khu vực và số lượng ở bước đặt vé, hệ thống tự xếp chỗ.
-              </p>
-              <div data-testid="ticket-types" className="mt-2">
-                {ticketTypes.length === 0 && (
-                  <p className="border-t border-border pt-4">
-                    Chưa có hạng vé được công bố.
+          <div className="relative order-first aspect-[16/10] w-full overflow-hidden rounded-2xl bg-background/10 ring-1 ring-background/15 lg:order-last lg:aspect-[5/4]">
+            <EventPoster
+              event={event}
+              sizes="(min-width: 1024px) 340px, 100vw"
+              labeled
+              eager
+            />
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-252 px-4 pt-6 sm:px-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <EventTicketsSection
+              eventId={event.id}
+              ticketTypes={ticketTypes}
+              mapKey={mapKey}
+            />
+
+            {event.description && (
+              <section className={cn(CARD, "break-words")}>
+                <p className="whitespace-pre-line">{event.description}</p>
+              </section>
+            )}
+
+            <section
+              aria-labelledby="venue"
+              className={cn(CARD, "[overflow-wrap:anywhere]")}
+            >
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+                <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
+                  <h2 id="venue" className={HEADING}>
+                    Địa điểm
+                  </h2>
+                  <p className="mt-1 font-semibold">{event.venueName}</p>
+                  <p className="text-[13px] text-muted-foreground">
+                    {event.venueAddress}, {event.city}
                   </p>
-                )}
-                <ul>
-                  {ticketTypes.map((type) => {
-                    const label = availabilityLabel(remainingTickets(type));
-                    return (
-                      <li
-                        key={type.id}
-                        className="flex items-center justify-between gap-4 border-t border-border py-4"
-                      >
-                        <div className="min-w-0 break-words">
-                          <p className="font-semibold">{type.name}</p>
-                          <p className="text-[13px] text-muted-foreground">
-                            {type.isSeated ? "Ghế ngồi" : "Vé đứng"}
-                          </p>
-                          <Badge
-                            variant={AVAILABILITY_TONE[label]}
-                            className="mt-1"
-                          >
-                            {label}
-                          </Badge>
-                        </div>
-                        <p className="shrink-0 font-semibold tabular-nums">
-                          {formatVnd(type.price)}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
+                </div>
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[13px] font-semibold text-primary underline underline-offset-4"
+                >
+                  Mở Google Maps
+                </a>
               </div>
-            </section>
-
-            <section aria-labelledby="venue" className={CARD}>
-              <h2 id="venue" className={cn(HEADING, "mb-4")}>
-                Địa điểm
-              </h2>
               <iframe
                 title={`Bản đồ ${event.venueName}`}
                 src={mapSrc}

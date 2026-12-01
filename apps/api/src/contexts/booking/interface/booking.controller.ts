@@ -13,6 +13,7 @@ import {
 import { BookingCommands } from "../application/booking-commands.service";
 import { BookingQueries } from "../application/booking-queries.service";
 import { mapBookingErrors } from "./booking-http";
+import { BookingHoldRateLimitGuard } from "./booking-hold-rate-limit.guard";
 import { JwtAuthGuard } from "../../identity/interface/guards/jwt-auth.guard";
 import { RolesGuard } from "../../identity/interface/guards/roles.guard";
 import { Roles } from "../../identity/interface/decorators/roles.decorator";
@@ -36,6 +37,7 @@ export class BookingController {
   ) {}
 
   @Post("hold")
+  @UseGuards(BookingHoldRateLimitGuard)
   @HttpCode(HttpStatus.CREATED)
   async holdSeats(
     @CurrentUser() user: AuthenticatedUser,

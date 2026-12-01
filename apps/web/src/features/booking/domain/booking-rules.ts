@@ -87,6 +87,14 @@ export function getHoldErrorInfo(
         action: "REFRESH",
       };
     case 409:
+      if (code === "ACTIVE_HOLD_EXISTS") {
+        return {
+          message:
+            serverMessage ??
+            "Bạn đang có một phiên giữ chỗ chưa hoàn tất. Vui lòng thanh toán hoặc hủy phiên hiện tại trước.",
+          action: "NONE",
+        };
+      }
       return {
         message:
           "Vé hoặc ghế vừa được người khác giữ hoặc mua. Vui lòng chọn lại.",
@@ -101,7 +109,9 @@ export function getHoldErrorInfo(
       };
     case 429:
       return {
-        message: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít giây.",
+        message:
+          serverMessage ??
+          "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít giây.",
         action: "RETRY",
       };
     case 503:

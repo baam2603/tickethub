@@ -10,11 +10,13 @@ import {
   assertHasTicketTypes,
   assertSeatsGenerated,
   assertSubmittableStatus,
+  assertValidCreateEventSchedule,
   assertVerifiedOrganizer,
   assertVersionMatches,
   assertZonesMatchTicketTypes,
   buildUpdatePatch,
   planSeats,
+  resolveAndValidateTicketTypes,
 } from "../domain/event-rules";
 import { eventErrors } from "../domain/event.errors";
 import type {
@@ -27,6 +29,7 @@ export class OrganizerEventService {
   constructor(
     private readonly events: EventRepository,
     private readonly profiles: OrganizerProfileLookup,
+    private readonly options: { allowPastStart?: boolean } = {},
   ) {}
 
   private async verifiedProfile(userId: string): Promise<OrganizerProfileRef> {
@@ -35,10 +38,23 @@ export class OrganizerEventService {
 
   async createEvent(userId: string, dto: CreateEventRequest) {
     const profile = await this.verifiedProfile(userId);
+    assertValidCreateEventSchedule(dto, new Date(), this.options);
     if (await this.events.slugExists(dto.slug)) {
       throw eventErrors.slugExists(dto.slug);
     }
-    return this.events.createWithTicketTypes(profile.id, dto);
+    const zoneRules = await this.events.findVenueLayoutZoneRules({
+      venueLayoutId: dto.venueLayoutId,
+      venueId: dto.venueId,
+      mapKey: dto.mapKey,
+    });
+    const resolvedTicketTypes = resolveAndValidateTicketTypes(
+      dto.ticketTypes,
+      zoneRules,
+    );
+    return this.events.createWithTicketTypes(profile.id, {
+      ...dto,
+      ticketTypes: resolvedTicketTypes,
+    });
   }
 
   async getOrganizerEvents(userId: string) {

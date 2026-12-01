@@ -11,14 +11,6 @@ import { verifyEmailSchema, VerifyEmailInput } from "../domain/auth-schemas";
 import { authApi } from "../api/auth-api";
 import { ApiError } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/shared/ui/card";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 
@@ -111,103 +103,113 @@ function VerifyEmailForm() {
   };
 
   return (
-    <Card className="shadow-lg shadow-slate-900/5 border-slate-200/90 rounded-2xl bg-white">
-      <CardHeader className="text-center space-y-2 pb-2">
-        <div className="mx-auto size-11 rounded-full bg-accent border border-primary/20 text-primary flex items-center justify-center">
-          <MailCheck className="size-5" />
+    <div className="flex w-full max-w-[440px] flex-col gap-7">
+      <header className="flex flex-col gap-2 text-left">
+        <div className="mb-1 flex size-11 items-center justify-center rounded-full bg-accent text-primary">
+          <MailCheck className="size-5" aria-hidden="true" />
         </div>
-        <CardTitle className="text-2xl font-bold text-slate-900">
+        <h1 className="text-[28px] leading-8 font-semibold tracking-tight text-foreground">
           Xác thực địa chỉ Email
-        </CardTitle>
-        <CardDescription className="text-slate-500">
+        </h1>
+        <p className="text-[15px] leading-normal text-foreground/75">
           Chúng tôi đã gửi mã kích hoạt tới{" "}
-          <strong className="text-slate-800">{email}</strong>
-        </CardDescription>
-      </CardHeader>
+          <strong className="font-semibold text-foreground">{email}</strong>.
+        </p>
+      </header>
 
       {verified ? (
-        <CardContent className="py-6 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 rounded-xl bg-success-soft border border-success-border px-4 py-3 text-sm font-medium text-success">
-            <CheckCircle2 className="size-5 shrink-0" />
-            <span>
-              Tài khoản đã kích hoạt thành công! Đang chuyển về trang đăng
-              nhập...
-            </span>
-          </div>
-        </CardContent>
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-2xl border border-success-border bg-success-soft p-4 text-[15px] font-semibold text-success"
+        >
+          <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <span>
+            Tài khoản đã kích hoạt thành công! Đang chuyển về trang đăng nhập...
+          </span>
+        </div>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} noValidate>
-          <CardContent className="space-y-4 pt-2">
-            {serverError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700"
-              >
-                <AlertCircle className="size-4 shrink-0 mt-0.5" />
-                <span>{serverError}</span>
-              </div>
-            )}
-
-            {resendMessage && (
-              <div className="rounded-xl border border-success-border bg-success-soft p-3 text-xs font-medium text-success">
-                {resendMessage}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="token">Mã kích hoạt</Label>
-              <Input
-                id="token"
-                placeholder="Nhập mã xác thực từ email..."
-                className="h-10 text-center tabular-nums rounded-xl"
-                aria-invalid={!!errors.token}
-                {...register("token")}
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+          className="flex flex-col gap-6"
+        >
+          {serverError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive/10 p-3.5 text-[13px] font-semibold text-destructive"
+            >
+              <AlertCircle
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
               />
-              {errors.token && (
-                <p
-                  role="alert"
-                  className="text-xs text-red-600 font-medium text-center"
-                >
-                  {errors.token.message}
-                </p>
-              )}
+              <span>{serverError}</span>
             </div>
+          )}
 
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Chưa nhận được thư?</span>
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={cooldown > 0}
-                className="font-semibold text-primary disabled:text-slate-400 hover:underline disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+          {resendMessage && (
+            <div
+              role="status"
+              className="rounded-2xl border border-success-border bg-success-soft p-3.5 text-[13px] font-semibold text-success"
+            >
+              {resendMessage}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
+            <Label
+              htmlFor="token"
+              className="text-[15px] font-semibold text-foreground"
+            >
+              Mã kích hoạt
+            </Label>
+            <Input
+              id="token"
+              placeholder="Nhập mã xác thực từ email..."
+              className="border border-control-border bg-background text-center tabular-nums hover:border-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 aria-invalid:border-destructive aria-invalid:outline-none aria-invalid:ring-2 aria-invalid:ring-destructive/20"
+              aria-invalid={!!errors.token}
+              {...register("token")}
+            />
+            {errors.token && (
+              <p
+                role="alert"
+                className="text-[13px] font-semibold text-destructive"
               >
-                {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : "Gửi lại mã"}
-              </button>
-            </div>
-          </CardContent>
+                {errors.token.message}
+              </p>
+            )}
+          </div>
 
-          <CardFooter className="flex flex-col gap-3 bg-transparent border-t-0 pt-2 pb-6">
+          <div className="flex items-center justify-between text-[13px] text-foreground/75">
+            <span>Chưa nhận được thư?</span>
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={cooldown > 0}
+              className="cursor-pointer font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+            >
+              {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : "Gửi lại mã"}
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-3">
             <Button
               type="submit"
               size="lg"
-              className="w-full h-11 rounded-full font-semibold cursor-pointer"
+              className="w-full cursor-pointer"
               disabled={isSubmitting}
             >
               {isSubmitting ? "Đang kiểm tra..." : "Xác nhận kích hoạt"}
             </Button>
-            <div className="text-xs text-center text-slate-500">
-              Quay lại{" "}
-              <Link
-                href="/login"
-                className="text-primary font-semibold hover:underline"
-              >
-                Trang đăng nhập
-              </Link>
-            </div>
-          </CardFooter>
+            <Link
+              href="/login"
+              className="flex min-h-11 items-center justify-center rounded-full text-[15px] font-semibold text-foreground/80 transition-colors hover:bg-fill hover:text-foreground motion-reduce:transition-none"
+            >
+              Quay lại đăng nhập
+            </Link>
+          </div>
         </form>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -215,7 +217,9 @@ export function VerifyEmailPage() {
   return (
     <Suspense
       fallback={
-        <div className="text-center text-sm text-slate-500">Đang tải...</div>
+        <div className="text-center text-[15px] text-muted-foreground">
+          Đang tải...
+        </div>
       }
     >
       <VerifyEmailForm />

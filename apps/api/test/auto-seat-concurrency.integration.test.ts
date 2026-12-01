@@ -1,7 +1,7 @@
 import { errorCodeOf } from "./helpers/http-error";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import postgres from "postgres";
 import { createBookingCommands } from "../src/contexts/booking/booking.composition";
 import { db, sqlClient } from "../src/database/db";
@@ -20,6 +20,7 @@ import {
   UserRole,
   UserStatus,
   EventStatus,
+  OrderStatus,
   RefundPolicyType,
   SeatStatus,
 } from "@tickethub/shared";
@@ -299,6 +300,15 @@ describe("Auto Seat Allocation: dong thoi nhieu nguoi mua cung mot hang ve", () 
   });
 
   it("1. 140 nguoi giu 1 ve dong thoi trong vung 150 ghe: khong ai bi tu choi, 0 ghe trung", async () => {
+    await db
+      .update(orders)
+      .set({ status: OrderStatus.PAID })
+      .where(
+        and(
+          eq(orders.eventId, eventId),
+          eq(orders.status, OrderStatus.PENDING),
+        ),
+      );
     const results = await Promise.allSettled(
       buyerIds.map((buyerId) =>
         bookingService.holdSeats(buyerId, {
@@ -337,6 +347,15 @@ describe("Auto Seat Allocation: dong thoi nhieu nguoi mua cung mot hang ve", () 
   });
 
   it("2. 30 nguoi giu 2 ve dong thoi: khong ai bi tu choi, moi cap ghe lien ke trong cung hang", async () => {
+    await db
+      .update(orders)
+      .set({ status: OrderStatus.PAID })
+      .where(
+        and(
+          eq(orders.eventId, eventId),
+          eq(orders.status, OrderStatus.PENDING),
+        ),
+      );
     const buyers = buyerIds.slice(0, 30);
     const results = await Promise.allSettled(
       buyers.map((buyerId) =>
@@ -368,6 +387,15 @@ describe("Auto Seat Allocation: dong thoi nhieu nguoi mua cung mot hang ve", () 
   });
 
   it("3. 60 nguoi tranh nhau ghe cuoi cung: dung 1 nguoi thang, con lai nhan INSUFFICIENT_TICKET_CAPACITY", async () => {
+    await db
+      .update(orders)
+      .set({ status: OrderStatus.PAID })
+      .where(
+        and(
+          eq(orders.eventId, eventId),
+          eq(orders.status, OrderStatus.PENDING),
+        ),
+      );
     const results = await Promise.allSettled(
       buyerIds.slice(0, 60).map((buyerId) =>
         bookingService.holdSeats(buyerId, {

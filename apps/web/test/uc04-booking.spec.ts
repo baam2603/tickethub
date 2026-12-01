@@ -57,8 +57,9 @@ test("Từ trang sự kiện giữ chỗ được và tới checkout", async ({ 
     .getByRole("dialog")
     .getByRole("button", { name: "Tiếp tục", exact: true })
     .click();
-  const held = page.waitForResponse("**/api/v1/booking/hold");
   await page.getByRole("heading", { name: "Khu Đứng GA", exact: true }).click();
+  const held = page.waitForResponse("**/api/v1/booking/hold");
+  await page.getByRole("button", { name: "Tiếp tục thanh toán" }).click();
   const response = await held;
   expect(response.status()).toBe(201);
   const uuid = expect.stringMatching(/^[0-9a-f-]{36}$/);
@@ -67,7 +68,6 @@ test("Từ trang sự kiện giữ chỗ được và tới checkout", async ({ 
     items: [{ ticketTypeId: uuid, quantity: 2 }],
   });
   orderId = (await response.json()).data.orderId;
-  await page.getByRole("button", { name: /Thanh toán qua VNPay/ }).click();
   await expect(page).toHaveURL(`/checkout?orderId=${orderId}`);
   // API thật phải nhận yêu cầu thanh toán mà trang gửi đi.
   await page.route("https://sandbox.vnpayment.vn/**", (route) => route.abort());

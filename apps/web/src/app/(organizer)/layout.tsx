@@ -8,7 +8,7 @@ export default function OrganizerLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-muted/30 text-foreground has-[[data-organizer-operations]]:bg-checkout-page">
+    <div className="min-h-screen flex flex-col bg-checkout-page text-foreground">
       {/* Primary Organizer Header */}
       <OrganizerHeader />
 
@@ -16,7 +16,7 @@ export default function OrganizerLayout({
       <main className="flex-1 w-full">{children}</main>
 
       {/* Calm, Professional Back-Office Footer */}
-      <footer className="border-t border-border bg-background py-5 mt-12 text-xs text-muted-foreground">
+      <footer className="border-t border-checkout-border bg-background py-5 mt-12 text-[13px] text-muted-foreground">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="font-medium text-foreground">tickethub Ban Tổ Chức</p>
           <div className="flex items-center gap-4">

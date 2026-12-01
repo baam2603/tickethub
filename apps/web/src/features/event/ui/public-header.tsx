@@ -10,9 +10,11 @@ import { fetchPublicEvent } from "../api/public-events";
 import { categoryCode, type CategoryCode } from "../domain/event-discovery";
 import { HeaderSearch } from "./header-search";
 
-// Lớp nền trang mờ dần phía sau viên thuốc, để nội dung cuộn qua không lộ mép.
-const SCRIM =
-  "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-5 before:-z-10 before:bg-linear-to-b before:from-checkout-page before:from-60% before:to-transparent";
+// Lớp nền mờ dần phía sau viên thuốc: tiệp nền tối khi nằm trên hero, chuyển sang nền trang khi cuộn xuống.
+const SCRIM_BASE =
+  "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-5 before:-z-10 before:bg-linear-to-b before:from-60% before:to-transparent";
+const SCRIM_DARK = `${SCRIM_BASE} before:from-surface-dark`;
+const SCRIM_LIGHT = `${SCRIM_BASE} before:from-checkout-page`;
 
 const NAV_CATEGORIES: { code: CategoryCode; label: string }[] = [
   { code: "CONCERT", label: "Hòa nhạc" },
@@ -39,6 +41,8 @@ function PublicHeaderInner() {
     id: string;
     category: CategoryCode | null;
   } | null>(null);
+  const [pastHero, setPastHero] = useState(false);
+
   useEffect(() => {
     if (!eventId) return;
     let ignore = false;
@@ -52,6 +56,26 @@ function PublicHeaderInner() {
       ignore = true;
     };
   }, [eventId]);
+
+  const isHome = pathname === "/";
+  const hasHeroScrim = isHome || Boolean(eventId);
+
+  useEffect(() => {
+    if (!hasHeroScrim) return;
+    const heroId = eventId ? "event-stage-hero" : "home-spotlight-hero";
+    const sync = () => {
+      const hero = document.getElementById(heroId);
+      setPastHero(!hero || hero.getBoundingClientRect().bottom <= 88);
+    };
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    window.addEventListener("resize", sync, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+    };
+  }, [hasHeroScrim, eventId]);
+
   const activeCategory: string | null =
     pathname === "/"
       ? categoryParam
@@ -59,13 +83,19 @@ function PublicHeaderInner() {
         ? viewed.category
         : null;
 
+  const scrimClass = hasHeroScrim
+    ? pastHero
+      ? SCRIM_LIGHT
+      : SCRIM_DARK
+    : undefined;
+
   return (
     <SiteHeader
       // Nổi trên hero; hai bên viên thuốc vẫn bấm xuyên xuống trang.
       className={cn(
         "pointer-events-none sticky top-0 z-30 -mb-[68px] *:pointer-events-auto",
-        // Chỉ trang chi tiết có nền xám; trang khác giữ nguyên tới khi làm mới.
-        eventId && SCRIM,
+        // Trang chủ và trang chi tiết dùng lớp mờ dần: tiệp nền tối hero rồi chuyển theo nền trang khi cuộn qua.
+        scrimClass,
       )}
       center={
         <nav aria-label="Danh mục chính" className="ml-2 hidden gap-5 md:flex">

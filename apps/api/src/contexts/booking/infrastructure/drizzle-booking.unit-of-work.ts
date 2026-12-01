@@ -1,4 +1,14 @@
-import { and, asc, eq, inArray, lt, notInArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  lt,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { OrderStatus, OutboxStatus, SeatStatus } from "@tickethub/shared";
 import { db } from "../../../database/db";
 import {
@@ -57,6 +67,25 @@ class DrizzleBookingTransaction implements BookingTransaction {
       .where(eq(events.id, eventId))
       .for("share");
     return event ?? null;
+  }
+
+  async findActivePendingOrderForUser(userId: string, now: Date) {
+    // Khoa theo userId trong pham vi transaction de chan 2 request giu cho dong thoi tu cung 1 tai khoan.
+    await this.tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`,
+    );
+    const [existing] = await this.tx
+      .select({ id: orders.id, orderCode: orders.orderCode })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.userId, userId),
+          eq(orders.status, OrderStatus.PENDING),
+          gt(orders.expiresAt, now),
+        ),
+      )
+      .limit(1);
+    return existing ?? null;
   }
 
   lockSeatsById(
@@ -352,6 +381,35 @@ class DrizzleBookingTransaction implements BookingTransaction {
       affectedEventIds,
       releasedSeatRecords,
     };
+  }
+
+  async pruneStaleUnpaidHolds(olderThan: Date): Promise<number> {
+    // Chi xoa don giu cho tam (CANCELLED / EXPIRED) khong he co thanh toan, ve, hay hoan tien.
+    const candidates = await this.tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        and(
+          inArray(orders.status, [OrderStatus.CANCELLED, OrderStatus.EXPIRED]),
+          lt(orders.updatedAt, olderThan),
+          sql`NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = ${orders.id})`,
+          sql`NOT EXISTS (SELECT 1 FROM tickets t WHERE t.order_id = ${orders.id})`,
+          sql`NOT EXISTS (SELECT 1 FROM refunds r WHERE r.order_id = ${orders.id})`,
+        ),
+      )
+      .orderBy(asc(orders.updatedAt))
+      .limit(100)
+      .for("update", { skipLocked: true });
+
+    const ids = candidates.map((row) => row.id);
+    if (ids.length === 0) return 0;
+
+    await this.tx.delete(orderItems).where(inArray(orderItems.orderId, ids));
+    const deleted = await this.tx
+      .delete(orders)
+      .where(inArray(orders.id, ids))
+      .returning({ id: orders.id });
+    return deleted.length;
   }
 }
 

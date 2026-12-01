@@ -27,7 +27,7 @@ export function BookingListingsPane({ vm }: { vm: BookingScreen }) {
     setHoldErrorMessage,
     filteredListings,
     zoneInfoMap,
-    handleStartHold,
+    handleSelectListing,
   } = vm;
 
   return (
@@ -37,12 +37,12 @@ export function BookingListingsPane({ vm }: { vm: BookingScreen }) {
       }`}
     >
       {/* Top Filter Bar inside right pane */}
-      <div className="px-4 py-3 border-b border-[#dfe3e5] bg-white flex items-center justify-between gap-3 shrink-0">
-        <div className="text-[12.5px] text-[#606970] font-medium">
+      <div className="px-4 py-3 border-b border-checkout-border bg-white flex items-center justify-between gap-3 shrink-0">
+        <div className="text-[12.5px] text-foreground/75 font-medium">
           {activeZoneId ? (
             <span>
               Đang xem:{" "}
-              <strong className="text-[#141d23]">
+              <strong className="text-foreground">
                 {zoneInfoMap[activeZoneId]?.name || `Khu ${activeZoneId}`}
               </strong>
             </span>
@@ -54,7 +54,7 @@ export function BookingListingsPane({ vm }: { vm: BookingScreen }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="size-9 rounded-[8px] border border-[#dfe3e5] hover:border-[#868f97] flex items-center justify-center text-[#141d23] transition-colors"
+            className="size-9 rounded-[8px] border border-control-border hover:border-foreground hover:bg-fill flex items-center justify-center text-foreground transition-colors"
             aria-label="Bộ lọc tìm kiếm vé"
           >
             <SlidersHorizontal className="size-4" />
@@ -64,11 +64,11 @@ export function BookingListingsPane({ vm }: { vm: BookingScreen }) {
           <button
             type="button"
             onClick={() => setShowQtyModal(true)}
-            className="h-9 px-3.5 rounded-[8px] border border-[#dfe3e5] hover:border-primary hover:bg-accent/40 text-[13px] font-bold text-[#141d23] flex items-center gap-2 transition-colors"
+            className="h-9 px-3.5 rounded-[8px] border border-control-border hover:border-primary hover:bg-accent/60 text-[13px] font-bold text-foreground flex items-center gap-2 transition-colors"
           >
             <Users className="size-4 text-primary" />
             <span>{ticketQuantity} vé</span>
-            <ChevronDown className="size-3.5 text-[#606970]" />
+            <ChevronDown className="size-3.5 text-foreground/75" />
           </button>
         </div>
       </div>
@@ -99,13 +99,13 @@ export function BookingListingsPane({ vm }: { vm: BookingScreen }) {
       )}
 
       {/* Scrollable Ticket Listings */}
-      <div className="flex-1 overflow-y-auto divide-y divide-[#dfe3e5]">
+      <div className="flex-1 overflow-y-auto divide-y divide-checkout-border">
         {filteredListings.length === 0 ? (
           <div className="p-8 text-center space-y-3">
-            <h3 className="text-[15px] font-bold text-[#141d23]">
+            <h3 className="text-[15px] font-bold text-foreground">
               Khu vực đã chọn hiện chưa có vé phù hợp
             </h3>
-            <p className="text-[13px] text-[#606970] max-w-xs mx-auto">
+            <p className="text-[13px] text-foreground/75 max-w-xs mx-auto">
               Khu vực này hiện đã bán hết hoặc không đủ số lượng vé bạn chọn.
               Quý khách vui lòng chọn các khu vực khác.
             </p>
@@ -136,16 +136,16 @@ export function BookingListingsPane({ vm }: { vm: BookingScreen }) {
                     setHoldErrorMessage(blocked);
                     return;
                   }
-                  handleStartHold(listing);
+                  handleSelectListing(listing);
                 }}
                 className={`p-3.5 sm:p-4 transition-colors flex gap-3.5 sm:gap-4 items-start ${
                   !isAvailable
-                    ? "bg-muted opacity-60 cursor-not-allowed border-l-4 border-l-border"
+                    ? "bg-secondary/80 opacity-75 cursor-not-allowed border-l-4 border-l-control-border"
                     : isSelected
-                      ? "bg-accent/70 border-l-4 border-l-primary cursor-pointer"
+                      ? "bg-accent border-l-4 border-l-primary cursor-pointer"
                       : isHovered
-                        ? "bg-muted cursor-pointer"
-                        : "hover:bg-muted cursor-pointer"
+                        ? "bg-accent/70 border-l-4 border-l-primary/70 cursor-pointer"
+                        : "hover:bg-accent/45 cursor-pointer"
                 }`}
               >
                 {/* Middle: Clean details with small metadata icons */}
@@ -155,7 +155,7 @@ export function BookingListingsPane({ vm }: { vm: BookingScreen }) {
                       {listing.zoneName}
                     </h2>
                     {!isAvailable && (
-                      <span className="px-2 py-0.5 rounded-[4px] bg-destructive/10 text-destructive text-[10.5px] font-bold">
+                      <span className="px-2 py-0.5 rounded-[4px] bg-destructive/15 text-destructive border border-destructive/30 text-[10.5px] font-bold">
                         {!listing.onSale
                           ? "Ngoài giờ bán"
                           : listing.availableTickets <= 0
@@ -165,9 +165,9 @@ export function BookingListingsPane({ vm }: { vm: BookingScreen }) {
                     )}
                   </div>
 
-                  <div className="space-y-0.5 pt-0.5 text-[11.5px] text-[#606970]">
+                  <div className="space-y-0.5 pt-0.5 text-[11.5px] text-foreground/75">
                     <div className="flex items-center gap-1.5">
-                      <Users className="size-3.5 text-[#606970] shrink-0" />
+                      <Users className="size-3.5 text-foreground/70 shrink-0" />
                       <span>
                         {listing.isStanding
                           ? `${ticketQuantity} vé đứng tự do`
@@ -179,8 +179,8 @@ export function BookingListingsPane({ vm }: { vm: BookingScreen }) {
                       availabilityLabel(listing.availableTickets) ===
                         "Sắp hết" && (
                         <div className="pt-0.5">
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-[#fef2f2] text-[#dc2626] border border-[#fecaca] text-[10.5px] font-bold">
-                            <Flame className="size-3 text-[#dc2626]" />
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-destructive/15 text-destructive border border-destructive/35 text-[10.5px] font-bold">
+                            <Flame className="size-3 text-destructive" />
                             Sắp hết vé
                           </span>
                         </div>

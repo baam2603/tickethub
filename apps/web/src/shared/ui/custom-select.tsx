@@ -23,6 +23,9 @@ interface CustomSelectProps {
   surface?: boolean;
   /** Danh sách mở ra canh theo mép trái hoặc phải của ô. */
   align?: "start" | "end";
+  /** Icon cố định bên trái nút chọn (không lặp lại trong từng dòng danh sách). */
+  leadingIcon?: React.ComponentType<{ className?: string }>;
+  testId?: string;
 }
 
 export function CustomSelect({
@@ -36,6 +39,8 @@ export function CustomSelect({
   id: customId,
   surface = false,
   align = "start",
+  leadingIcon: LeadingIcon,
+  testId,
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -133,6 +138,7 @@ export function CustomSelect({
       <button
         type="button"
         id={id}
+        data-testid={testId}
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -153,16 +159,22 @@ export function CustomSelect({
             : undefined
         }
         className={cn(
-          "flex h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-full bg-field px-5 text-left text-[15px] text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-solid disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
+          "flex h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-full bg-field px-5 text-left text-[15px] text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
           surface &&
-            "h-11 bg-background px-4 font-semibold shadow-md ring-1 ring-control-border hover:bg-muted",
-          isOpen && "outline-2 outline-primary outline-solid",
+            "h-11 bg-background px-4 font-semibold shadow-md ring-1 ring-inset ring-control-border hover:bg-muted",
+          isOpen && "ring-2 ring-inset ring-primary",
         )}
       >
         <span className="flex min-w-0 items-center gap-2">
+          {LeadingIcon && (
+            <LeadingIcon
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          )}
           {selectedOption ? (
             <>
-              {selectedOption.icon && (
+              {!LeadingIcon && selectedOption.icon && (
                 <selectedOption.icon className="size-4 text-muted-foreground shrink-0" />
               )}
               <span
@@ -196,10 +208,10 @@ export function CustomSelect({
           aria-labelledby={id}
           tabIndex={-1}
           className={cn(
-            "absolute z-50 mt-2 max-h-96 w-full min-w-50 overflow-y-auto rounded-3xl bg-popover p-2 text-[15px] text-popover-foreground shadow-sheet ring-1 ring-foreground/5 focus:outline-none",
+            "absolute z-50 mt-2 max-h-96 w-full min-w-50 space-y-1 overflow-y-auto rounded-3xl bg-popover p-2 text-[15px] text-popover-foreground shadow-sheet ring-1 ring-foreground/5 focus:outline-none",
             align === "end" ? "right-0" : "left-0",
-            // Ô lọc trên nền xám hẹp hơn danh sách nên cho danh sách rộng riêng.
-            surface && "min-w-75",
+            // Ô lọc trên nền xám vừa gọn nội dung, không kéo bè quá rộng.
+            surface && "w-max min-w-48 max-w-75",
           )}
         >
           {options.map((opt, idx) => {
@@ -218,9 +230,9 @@ export function CustomSelect({
                 onMouseEnter={() => setFocusedIndex(idx)}
                 id={`${id}-option-${idx}`}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center justify-between rounded-2xl px-4 py-2",
-                  isFocused && "bg-muted",
-                  isSelected && "font-semibold",
+                  "flex min-h-11 cursor-pointer items-center justify-between rounded-2xl px-4 py-2 transition-colors motion-reduce:transition-none",
+                  isFocused && "bg-fill",
+                  isSelected && "bg-accent font-semibold text-primary",
                 )}
               >
                 <div className="flex min-w-0 items-center gap-2">

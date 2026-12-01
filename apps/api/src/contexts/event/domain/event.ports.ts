@@ -14,8 +14,19 @@ export interface OrganizerProfileLookup {
   findByUserId(userId: string): Promise<OrganizerProfileRef | null>;
 }
 
+export interface VenueZoneRule {
+  maxCapacity: number;
+  isSeated?: boolean;
+}
+
 export interface EventRepository {
   slugExists(slug: string): Promise<boolean>;
+  /** Tra ve quy tac tung khu (maxCapacity, isSeated) tu bang venue_layouts. */
+  findVenueLayoutZoneRules(params: {
+    venueLayoutId?: string | undefined;
+    venueId?: string | undefined;
+    mapKey?: string | undefined;
+  }): Promise<Map<string, VenueZoneRule> | null>;
   /** Tao su kien DRAFT, cac hang ve va outbox EVENT_CREATED trong mot transaction. */
   createWithTicketTypes(
     organizerId: string,

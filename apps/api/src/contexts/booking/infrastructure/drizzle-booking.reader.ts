@@ -1,4 +1,5 @@
 import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { OrderStatus } from "@tickethub/shared";
 import { db } from "../../../database/db";
 import { events, orders, ticketTypes } from "../../../database/schema";
 import type {
@@ -78,6 +79,13 @@ export class DrizzleBookingReader implements BookingReader {
   }
 }
 
+const DEFAULT_BUYER_VISIBLE_STATUSES = [
+  OrderStatus.PAID,
+  OrderStatus.PENDING,
+  OrderStatus.REFUNDED,
+  OrderStatus.PAYMENT_EXPIRED_REFUND_PENDING,
+] as const;
+
 export class DrizzleBuyerOrderReader implements BuyerOrderReader {
   async listByUser(
     userId: string,
@@ -86,7 +94,14 @@ export class DrizzleBuyerOrderReader implements BuyerOrderReader {
     limit: number,
   ): Promise<OrderListPage> {
     const conditions = [eq(orders.userId, userId)];
-    if (status) conditions.push(eq(orders.status, status as "PAID"));
+    if (status) {
+      conditions.push(eq(orders.status, status as "PAID"));
+    } else {
+      // Khong do cac phien giu cho tam da huy (CANCELLED) hoac het han (EXPIRED) vao "Ve cua toi".
+      conditions.push(
+        inArray(orders.status, [...DEFAULT_BUYER_VISIBLE_STATUSES]),
+      );
+    }
     const where = and(...conditions);
 
     const countResult = await db

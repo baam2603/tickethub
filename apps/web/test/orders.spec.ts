@@ -89,7 +89,7 @@ async function fakeList(
   });
 }
 
-test("Cả dòng đơn thật bấm được, có ảnh, không có mã đơn hay nút trả tiền", async ({
+test("Đơn giữ chỗ hiện ở thẻ nhắc thanh toán; dòng đơn đã mua bấm được và có ảnh", async ({
   page,
 }) => {
   await signIn(page);
@@ -98,17 +98,28 @@ test("Cả dòng đơn thật bấm được, có ảnh, không có mã đơn ha
   await expect(main.getByRole("heading", { level: 1 })).toHaveText(
     "Vé của tôi",
   );
-  const link = main.locator(`a[href="/buyer/orders/${orderId}"]`);
-  await expect(link).toContainText("Liveshow Âm Nhạc Mùa Thu 2026");
-  await expect(link).toContainText("2 vé");
-  await expect(link).toContainText("Chờ thanh toán");
+  await expect(main).toContainText("Đang giữ chỗ tạm");
+  await expect(main).toContainText("Liveshow Âm Nhạc Mùa Thu 2026");
+  await expect(main).toContainText("2 vé");
+  await expect(main).not.toContainText(orderCode);
+  const payLink = main.locator(`a[href="/checkout?orderId=${orderId}"]`);
+  await expect(payLink).toHaveText("Tiếp tục thanh toán");
+  await expect(main.getByRole("button", { name: "Xem thêm" })).toHaveCount(0);
+  await payLink.click();
+  await expect(page).toHaveURL(`/checkout?orderId=${orderId}`);
+
+  const paid = row(1);
+  await fakeList(page, () => ({ data: [paid], totalPages: 1 }));
+  await page.goto("/buyer/orders");
+  const link = main.locator(`a[href="/buyer/orders/${paid.id}"]`);
+  await expect(link).toContainText(String(paid.eventTitle));
+  await expect(link).toContainText("Đã thanh toán");
   await expect(link.locator("img")).toBeVisible();
   await expect(link).not.toHaveAccessibleName(/Ảnh sự kiện/);
-  await expect(main).not.toContainText(orderCode);
+  await expect(main).not.toContainText(String(paid.orderCode));
   await expect(main.getByText("Tiếp tục thanh toán")).toHaveCount(0);
-  await expect(main.getByRole("button", { name: "Xem thêm" })).toHaveCount(0);
   await link.click();
-  await expect(page).toHaveURL(`/buyer/orders/${orderId}`);
+  await expect(page).toHaveURL(`/buyer/orders/${paid.id}`);
 });
 
 test("Lọc trạng thái bằng bàn phím; lọc không ra thì xem lại tất cả", async ({
@@ -121,7 +132,7 @@ test("Lọc trạng thái bằng bàn phím; lọc không ra thì xem lại tấ
   await expect(filter.getByText("Tất cả")).toHaveCSS("font-weight", "600");
   await filter.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("option")).toHaveCount(8);
+  await expect(page.getByRole("option")).toHaveCount(4);
   await page.keyboard.press("End");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("option")).toHaveCount(0);
@@ -137,7 +148,7 @@ test("Lọc trạng thái bằng bàn phím; lọc không ra thì xem lại tấ
   await expect(filter).toHaveText("Tất cả");
   await expect(filter).toBeFocused();
   await expect(
-    main.locator(`a[href="/buyer/orders/${orderId}"]`),
+    main.locator(`a[href="/checkout?orderId=${orderId}"]`),
   ).toBeVisible();
 });
 
@@ -276,7 +287,7 @@ test("Màn 320px: tên và trạng thái dài không tràn, danh sách lọc n�
       ),
   ).toBe(0);
   // Chọn trạng thái dài nhất: ô lọc vẫn nằm trong màn.
-  await page.getByRole("option").nth(6).click();
+  await page.getByRole("option").last().click();
   expect(await overflow()).toBeLessThanOrEqual(0);
 });
 
