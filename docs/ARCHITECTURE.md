@@ -206,6 +206,12 @@ Kết quả gọi được phân loại như sau:
 
 Thời điểm giao dịch gốc (`vnp_TransactionDate`) lấy từ `vnp_CreateDate` lưu trong `transactions.raw_callback` khi tạo URL thanh toán; thiếu thì dùng `created_at` của giao dịch. Cách xử lý này chưa được kiểm chứng với môi trường sandbox thật của VNPay, chỉ được kiểm thử với máy chủ HTTP giả cục bộ.
 
+#### Hoàn hàng loạt khi hủy hoặc dời sự kiện (UC06-E2)
+
+API cập nhật sự kiện, hủy các đơn chưa được cấp vé, trả chỗ đang giữ và ghi `EVENT_REFUND_BATCH` trong cùng transaction. Tác vụ của RefundModule chia lô thành `EVENT_REFUND_ORDER` theo trang và lưu tiến độ cùng các tác vụ con. Mỗi tác vụ đơn khóa hàng outbox bằng `FOR UPDATE SKIP LOCKED` và khóa đơn trước khi thu hồi vé hoặc ghi khoản hoàn. Một transaction lỗi được PostgreSQL rollback để tác vụ có thể chạy lại.
+
+Mỗi đơn được hoàn phần còn lại của số tiền thực thu. Tác vụ chờ kết quả khoản hoàn trước đang xử lý rồi mới tính số tiền. Đơn đã hoàn đủ chỉ cần thu hồi các vé còn hiệu lực. Đơn có dữ liệu giao dịch thiếu hoặc kết quả khoản hoàn trước chưa đối soát được chuyển sang xử lý thủ công. Worker VNPay tiêu thụ `REFUND_REQUESTED` như các yêu cầu hiện có và hỗ trợ `--watch` để chạy lại mỗi 15 giây. Chỉ tính khoản hoàn thành công khi VNPay xác nhận. Quyết toán giữ điều kiện chặn nếu còn công việc UC06-E2 chưa giải quyết.
+
 #### IPN thành công đến muộn
 
 Khi IPN thành công (`vnp_ResponseCode == '00'`) đến sau khi đơn đã `EXPIRED` hoặc `CANCELLED` (hoặc `PENDING` quá hạn), `ProcessVnpayIpnUseCase` xử lý trong một transaction: nếu đơn không bị hủy, sự kiện còn `PUBLISHED` và ghế hoặc tồn kho vé đứng còn dùng được thì khôi phục và cấp vé; ngược lại (kể cả đơn người mua đã hủy) đơn chuyển sang `PAYMENT_EXPIRED_REFUND_PENDING`, tạo bản ghi hoàn tiền 100% và ghi các sự kiện outbox `REFUND_REQUESTED` và `PAYMENT_EXPIRED_REFUND_NOTICE`. IPN thất bại đến muộn vẫn ghi nhận để đối soát thủ công (`MANUAL_REVIEW`).

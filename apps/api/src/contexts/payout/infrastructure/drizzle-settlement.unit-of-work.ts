@@ -1,5 +1,9 @@
 import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
-import { PayoutStatus } from "@tickethub/shared";
+import { OrderStatus, OutboxStatus, PayoutStatus } from "@tickethub/shared";
+import {
+  EVENT_REFUND_BATCH,
+  EVENT_REFUND_ORDER,
+} from "../../../shared-kernel/event-refund-events";
 import { db } from "../../../database/db";
 import {
   auditLog,
@@ -270,6 +274,33 @@ class DrizzleSettlementTransaction implements SettlementTransaction {
       )
       .limit(1);
     return Boolean(row);
+  }
+
+  async hasUnresolvedEventRefunds(eventId: string) {
+    const [job] = await this.tx
+      .select({ id: outbox.id })
+      .from(outbox)
+      .where(
+        and(
+          sql`${outbox.payload}->>'eventId' = ${eventId}`,
+          sql`${outbox.status} <> ${OutboxStatus.COMPLETED}`,
+          sql`(${outbox.eventType} in (${EVENT_REFUND_BATCH}, ${EVENT_REFUND_ORDER})
+          or (${outbox.eventType} = 'REFUND_REQUESTED' and ${outbox.payload} ? 'eventRefundBatchId'))`,
+        ),
+      )
+      .limit(1);
+    if (job) return true;
+    const [latePayment] = await this.tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.eventId, eventId),
+          eq(orders.status, OrderStatus.PAYMENT_EXPIRED_REFUND_PENDING),
+        ),
+      )
+      .limit(1);
+    return Boolean(latePayment);
   }
 
   async closeOpenCases(

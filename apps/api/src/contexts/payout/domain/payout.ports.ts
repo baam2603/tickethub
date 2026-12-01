@@ -90,6 +90,7 @@ export interface SettlementTransaction {
     openedAt: Date,
   ): Promise<string>;
   hasOpenCase(eventId: string): Promise<boolean>;
+  hasUnresolvedEventRefunds(eventId: string): Promise<boolean>;
   closeOpenCases(
     eventId: string,
     adminId: string,

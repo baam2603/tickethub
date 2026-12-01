@@ -7,6 +7,10 @@ import {
   SeatStatus,
   type EventControlQuery,
 } from "@tickethub/shared";
+import {
+  EVENT_REFUND_BATCH,
+  EVENT_REFUND_ORDER,
+} from "../../../shared-kernel/event-refund-events";
 import { db } from "../../../database/db";
 import {
   auditLog,
@@ -202,6 +206,12 @@ class DrizzleModerationTransaction implements ModerationTransaction {
         and(
           eq(events.id, input.eventId),
           eq(events.version, input.expectedVersion),
+          sql`not exists (
+            select 1 from ${outbox}
+            where ${outbox.eventType} in (${EVENT_REFUND_BATCH}, ${EVENT_REFUND_ORDER})
+              and ${outbox.payload}->>'eventId' = ${input.eventId}
+              and ${outbox.status} <> ${OutboxStatus.COMPLETED}
+          )`,
         ),
       )
       .returning();

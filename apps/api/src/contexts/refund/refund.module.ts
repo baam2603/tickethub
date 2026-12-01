@@ -1,3 +1,8 @@
+import { EventRefundService } from "./application/event-refund.service";
+import { DrizzleEventRefundStore } from "./infrastructure/drizzle-event-refund.store";
+import { EventRefundsController } from "./interface/event-refunds.controller";
+import { EventRefundTask } from "./interface/event-refund.task";
+import { IdentityModule } from "../identity/identity.module";
 import { Module } from "@nestjs/common";
 import { EventModule } from "../event/event.module";
 import { EventReadModel } from "../event/application/event-read-model";
@@ -20,9 +25,16 @@ import { EventSideEffectsNotifier } from "./infrastructure/event-side-effects.no
 import { RefundsController } from "./interface/refunds.controller";
 
 @Module({
-  imports: [EventModule],
-  controllers: [RefundsController],
+  imports: [EventModule, IdentityModule],
+  controllers: [RefundsController, EventRefundsController],
   providers: [
+    EventRefundTask,
+    {
+      provide: EventRefundService,
+      useFactory: (notifier: RefundNotifier) =>
+        new EventRefundService(new DrizzleEventRefundStore(), notifier),
+      inject: [REFUND_NOTIFIER],
+    },
     { provide: REFUND_QUERY_PORT, useClass: DrizzleRefundQuery },
     { provide: REFUND_UNIT_OF_WORK, useClass: DrizzleRefundUnitOfWork },
     {

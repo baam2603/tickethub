@@ -48,7 +48,9 @@ async function settlementState(tx: SettlementTransaction, eventId: string) {
   const report = await tx.findReport(eventId);
   return {
     amounts: settlementAmounts(ledger),
-    verified: isReconciled(report, hash, await tx.hasOpenCase(eventId)),
+    verified:
+      isReconciled(report, hash, await tx.hasOpenCase(eventId)) &&
+      !(await tx.hasUnresolvedEventRefunds(eventId)),
     ledgerHash: hash,
     sourceHash: report?.sourceHash ?? null,
   };

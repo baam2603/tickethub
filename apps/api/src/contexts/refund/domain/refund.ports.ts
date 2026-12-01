@@ -39,6 +39,7 @@ export interface RefundRequestedOutboxPayload {
   reason: string;
   isPartial: boolean;
   requestedAt: string;
+  eventRefundBatchId?: string;
 }
 
 /** Cong ghi trong mot Database Transaction duy nhat. */

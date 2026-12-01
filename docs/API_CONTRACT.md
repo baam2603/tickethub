@@ -782,6 +782,31 @@ Gửi yêu cầu hủy vé.
 - Response: `data` gồm `refundId`, `refundIds`, `orderId`, `status`, `refundAmount`, `cancelledTicketCount` và `orderStatus`.
 - Worker gửi một lệnh VNPay cho cả yêu cầu. Mã `02` áp dụng khi lệnh hoàn toàn bộ giao dịch gốc, mã `03` áp dụng cho khoản hoàn một phần.
 
+### Hoàn hàng loạt khi hủy hoặc dời sự kiện (UC06-E2)
+
+#### `POST /api/v1/organizer/events/:id/refund-batches`
+
+Chủ sự kiện có hồ sơ ban tổ chức đã xác minh hoặc admin có thể đóng bán và yêu cầu hoàn 100% số tiền thực thu còn lại. API áp dụng cho sự kiện `PUBLISHED` hoặc `SUSPENDED` chưa kết thúc. Admin dùng cùng API khi cần hủy chính thức một sự kiện đã bị đình chỉ.
+
+- Header `Authorization: Bearer <accessToken>`.
+- Hủy sự kiện dùng `{ "action": "CANCEL", "version": 4, "reason": "Sự kiện bị hủy" }`.
+- Dời lịch dùng `action: "RESCHEDULE"`, `version`, `reason` và ba trường ISO 8601 có múi giờ `startTime`, `endTime`, `gateOpeningTime`. Lịch mới phải ở tương lai, giờ mở cổng không sau giờ bắt đầu, thời lượng từ 30 phút đến 14 ngày. Cửa sổ bán của các hạng vé dịch theo độ lệch của giờ bắt đầu sự kiện.
+- HTTP 202 trả `data: { eventId, eventStatus, version, batchId }`. `CANCEL` chuyển sang `CANCELLED`. `RESCHEDULE` lưu lịch mới và chuyển sang `SUSPENDED`. Admin có thể mở bán lại sau khi công việc thu hồi vé và ghi nhận khoản hoàn theo từng đơn đã hoàn tất.
+- Gửi lại cùng thao tác, phiên bản và dữ liệu trả về cùng `batchId`. Một thay đổi khác trên cùng phiên bản hoặc khi còn lô chưa xử lý trả HTTP 409.
+- HTTP 400 khi body hoặc lịch không hợp lệ, 401 khi chưa đăng nhập, 403 khi sai quyền, 404 khi sự kiện không tồn tại.
+
+#### `GET /api/v1/organizer/events/:id/refund-batches/:batchId`
+
+Dùng cùng quyền với thao tác tạo để theo dõi tiến độ của lô trên sự kiện.
+
+- HTTP 200 trả `data: { batchStatus, orderJobs, paymentJobs }`. `orderJobs` và `paymentJobs` là số tác vụ theo trạng thái. Trạng thái vắng mặt có số lượng bằng 0.
+- `batchStatus: "COMPLETED"` cho biết đã duyệt hết các đơn đủ điều kiện. `orderJobs.COMPLETED` cho biết việc thu hồi vé và ghi khoản hoàn đã xong, hoặc đơn đã hoàn đủ tiền. `paymentJobs.COMPLETED` cho biết VNPay đã xác nhận các khoản hoàn do lô tạo.
+- `FAILED` ở cấp đơn hoặc thanh toán cần đối soát theo runbook UC06-E2. HTTP 404 nếu lô không thuộc sự kiện được yêu cầu.
+
+#### `POST /api/v1/organizer/events/:id/refund-batches/:batchId/recheck`
+
+Admin dùng sau khi đã đối soát và xử lý lỗi dữ liệu nguồn của các tác vụ đơn `FAILED`. HTTP 202 trả `data: { requeued }` và tác vụ nền kiểm tra lại số dư. Nếu không còn tác vụ đơn cần kiểm tra, `requeued` bằng 0. Endpoint giữ nguyên mọi yêu cầu hoàn đã tạo và trạng thái lệnh VNPay, kể cả lệnh chưa rõ kết quả.
+
 ### Quản trị hệ thống (`/admin`)
 
 #### `GET /api/v1/admin/organizers`

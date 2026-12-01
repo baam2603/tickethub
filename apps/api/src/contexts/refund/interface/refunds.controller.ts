@@ -38,7 +38,7 @@ function toHttpException(err: RefundDomainError): Error {
   }
 }
 
-async function mapDomainErrors<T>(work: () => Promise<T>): Promise<T> {
+export async function mapDomainErrors<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (err) {

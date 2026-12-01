@@ -133,7 +133,7 @@ export class DrizzleRefundQuery implements RefundQueryPort {
   }
 }
 
-class DrizzleRefundTransaction implements RefundTransaction {
+export class DrizzleRefundTransaction implements RefundTransaction {
   constructor(private readonly tx: DbTx) {}
 
   async lockOrder(orderId: string) {
