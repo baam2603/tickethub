@@ -82,6 +82,13 @@ export interface EventReadRepository {
   countSeatsByStatus(eventId: string | string[]): Promise<SeatStatusCounts[]>;
 }
 
+/** Luu va truy van danh sach su kien yeu thich cua nguoi mua. */
+export interface EventFavoriteRepository {
+  listEventIdsByUser(userId: string): Promise<string[]>;
+  add(userId: string, eventId: string): Promise<void>;
+  remove(userId: string, eventId: string): Promise<void>;
+}
+
 /** Cache doc-qua; loi ha tang bi nuot de khong lam hong luong chinh. */
 export interface ReadCache {
   get<T>(key: string): Promise<T | null>;

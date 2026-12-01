@@ -457,6 +457,23 @@ CREATE INDEX idx_events_venue_id ON events(venue_id);
 CREATE INDEX idx_events_venue_layout_id ON events(venue_layout_id);
 ```
 
+### event_favorites
+
+Lưu danh sách sự kiện được người mua đánh dấu yêu thích để xem lại và lọc nhanh.
+
+| Cột        | Kiểu        | Ràng buộc                                     | Diễn giải                   |
+| :--------- | :---------- | :-------------------------------------------- | :-------------------------- |
+| user_id    | UUID        | PK (với event_id), FK -> users(id) ON CASCADE | Người mua lưu sự kiện       |
+| event_id   | UUID        | PK (với user_id), FK -> events(id) ON CASCADE | Sự kiện được lưu            |
+| created_at | TIMESTAMPTZ | NOT NULL DEFAULT now()                        | Thời điểm lưu vào yêu thích |
+
+Chỉ mục:
+
+```sql
+CREATE INDEX idx_event_favorites_user_created ON event_favorites(user_id, created_at);
+CREATE INDEX idx_event_favorites_event ON event_favorites(event_id);
+```
+
 ### ticket_types
 
 Phân hạng vé, định giá và kiểm soát số lượng phát hành.

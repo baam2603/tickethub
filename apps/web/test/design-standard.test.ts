@@ -43,6 +43,7 @@ const STANDARD_FILES = [
   ].map((name) => `features/organizer/ui/${name}.tsx`),
   "features/event/ui/event-detail-page.tsx",
   "features/event/ui/event-tickets-section.tsx",
+  "features/event/ui/favorite-event-button.tsx",
   ...["public-header", "header-search"].map(
     (name) => `features/event/ui/${name}.tsx`,
   ),

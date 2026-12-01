@@ -4,7 +4,7 @@ import { Suspense, useState, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { MapPin, Calendar, Navigation, X } from "lucide-react";
+import { Heart, MapPin, Calendar, Navigation, X } from "lucide-react";
 import type { PublicEvent } from "@tickethub/shared";
 import { formatVnd } from "@/shared/lib/format-vi";
 import { CustomSelect, type SelectOption } from "@/shared/ui/custom-select";
@@ -19,6 +19,7 @@ import {
 import { formatEventDateTime } from "../domain/event-format";
 import { EventPoster } from "./event-poster";
 import { SpotlightHero } from "./spotlight-hero";
+import { useEventFavorites } from "./use-event-favorites";
 
 const POPULAR_CATEGORIES = [
   {
@@ -79,11 +80,15 @@ function FavoriteHeartIcon({ isSaved }: { isSaved: boolean }) {
  */
 function EventGridCard({
   event,
+  canFavorite,
   isSaved,
+  pending,
   onToggleSave,
 }: {
   event: EventCard;
+  canFavorite: boolean;
   isSaved: boolean;
+  pending: boolean;
   onToggleSave: (id: string) => void;
 }) {
   return (
@@ -102,14 +107,18 @@ function EventGridCard({
           />
         </Link>
 
-        <button
-          type="button"
-          onClick={() => onToggleSave(event.id)}
-          aria-label={isSaved ? "Bỏ lưu" : "Lưu vào yêu thích"}
-          className="absolute top-3 right-3 p-1"
-        >
-          <FavoriteHeartIcon isSaved={isSaved} />
-        </button>
+        {canFavorite && (
+          <button
+            type="button"
+            onClick={() => onToggleSave(event.id)}
+            disabled={pending}
+            aria-pressed={isSaved}
+            aria-label={isSaved ? "Bỏ lưu" : "Lưu vào yêu thích"}
+            className="absolute top-3 right-3 cursor-pointer p-1 disabled:opacity-60"
+          >
+            <FavoriteHeartIcon isSaved={isSaved} />
+          </button>
+        )}
       </div>
 
       <Link
@@ -191,14 +200,17 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
     useState<(typeof CITIES)[number]>(null);
   const [selectedDate, setSelectedDate] = useState<DateFilter>("ALL");
 
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const {
+    savedIds,
+    savedSet,
+    canFavorite,
+    isBuyer,
+    isPendingFor,
+    toggleFavorite,
+    error: favoriteError,
+  } = useEventFavorites();
+  const [savedOnly, setSavedOnly] = useState(false);
   const [alertSubscribed, setAlertSubscribed] = useState(false);
-
-  const toggleSave = (id: string) => {
-    setSavedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
 
   const cityOptions = useMemo<SelectOption[]>(
     () =>
@@ -230,10 +242,22 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
           city: selectedCity,
           date: selectedDate,
           query: searchQuery,
+          savedOnly: isBuyer && savedOnly,
+          savedIds: savedSet,
         },
         now,
       ),
-    [cards, selectedCategory, selectedCity, selectedDate, searchQuery, now],
+    [
+      cards,
+      selectedCategory,
+      selectedCity,
+      selectedDate,
+      searchQuery,
+      isBuyer,
+      savedOnly,
+      savedSet,
+      now,
+    ],
   );
 
   const trendingEvents = useMemo(() => {
@@ -337,167 +361,232 @@ function HomeContent({ cards, now }: { cards: EventCard[]; now: number }) {
               </button>
             );
           })}
+
+          {isBuyer && (
+            <button
+              type="button"
+              onClick={() => setSavedOnly((v) => !v)}
+              aria-pressed={savedOnly}
+              className={`h-11 px-4 rounded-full text-[15px] font-semibold outline-none inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-reduce:transition-none ${
+                savedOnly
+                  ? "bg-foreground text-background shadow-md"
+                  : "bg-background text-foreground shadow-md ring-1 ring-inset ring-control-border hover:bg-muted"
+              }`}
+            >
+              <Heart
+                aria-hidden="true"
+                className={`size-4 ${savedOnly ? "fill-current" : ""}`}
+              />
+              <span>
+                {savedIds.length > 0 ? `Đã lưu (${savedIds.length})` : "Đã lưu"}
+              </span>
+            </button>
+          )}
         </div>
+
+        {favoriteError && (
+          <p role="alert" className="text-sm text-destructive mb-4">
+            {favoriteError}
+          </p>
+        )}
 
         {/* 4. Trending Events Near Location */}
         <div className="space-y-12">
           {filteredPool.length === 0 && (
             <p role="status" className="text-sm text-muted-foreground">
-              Không có sự kiện phù hợp với bộ lọc.
+              {isBuyer && savedOnly
+                ? "Bạn chưa lưu sự kiện nào. Nhấn biểu tượng trái tim trên sự kiện để lưu lại xem sau."
+                : "Không có sự kiện phù hợp với bộ lọc."}
             </p>
           )}
 
-          {trendingEvents.length > 0 && (
-            <section aria-labelledby="heading-trending">
+          {isBuyer && savedOnly && filteredPool.length > 0 ? (
+            <section aria-labelledby="heading-saved">
               <div className="flex items-center justify-between mb-4">
                 <h2
-                  id="heading-trending"
+                  id="heading-saved"
                   className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23]"
                 >
-                  Sự kiện thịnh hành tại {cityButtonLabel}
+                  Sự kiện đã lưu
                 </h2>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {trendingEvents.map((ev) => (
+                {filteredPool.map((ev) => (
                   <EventGridCard
                     key={ev.id}
                     event={ev}
-                    isSaved={savedIds.includes(ev.id)}
-                    onToggleSave={toggleSave}
+                    canFavorite={canFavorite}
+                    isSaved={savedSet.has(ev.id)}
+                    pending={isPendingFor(ev.id)}
+                    onToggleSave={toggleFavorite}
                   />
                 ))}
               </div>
             </section>
-          )}
+          ) : (
+            <>
+              {trendingEvents.length > 0 && (
+                <section aria-labelledby="heading-trending">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2
+                      id="heading-trending"
+                      className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23]"
+                    >
+                      Sự kiện thịnh hành tại {cityButtonLabel}
+                    </h2>
+                  </div>
 
-          {/* 5. Popular Categories */}
-          <section aria-labelledby="heading-categories">
-            <h2
-              id="heading-categories"
-              className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23] mb-4"
-            >
-              Danh mục phổ biến
-            </h2>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    {trendingEvents.map((ev) => (
+                      <EventGridCard
+                        key={ev.id}
+                        event={ev}
+                        canFavorite={canFavorite}
+                        isSaved={savedSet.has(ev.id)}
+                        pending={isPendingFor(ev.id)}
+                        onToggleSave={toggleFavorite}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {POPULAR_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.title}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.category)}
-                  className="group relative aspect-[16/10] w-full overflow-hidden rounded-[14px] bg-[#141d23] text-left"
-                >
-                  <Image
-                    src={cat.image}
-                    alt={cat.title}
-                    fill
-                    sizes="(min-width: 1200px) 276px, (min-width: 640px) 25vw, 50vw"
-                    className="h-full w-full object-cover brightness-75 transition-transform duration-300 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                  <span className="absolute bottom-3 left-3.5 text-[15px] font-bold text-white">
-                    {cat.title}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* 6. Concerts */}
-          {concertEvents.length > 0 && (
-            <section aria-labelledby="heading-concerts">
-              <div className="flex items-center justify-between mb-4">
+              {/* 5. Popular Categories */}
+              <section aria-labelledby="heading-categories">
                 <h2
-                  id="heading-concerts"
-                  className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23]"
+                  id="heading-categories"
+                  className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23] mb-4"
                 >
-                  Hòa nhạc
+                  Danh mục phổ biến
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory("CONCERT")}
-                  className="text-[13px] font-medium text-primary hover:underline"
-                >
-                  Khám phá Hòa nhạc
-                </button>
-              </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {concertEvents.map((ev) => (
-                  <EventGridCard
-                    key={ev.id}
-                    event={ev}
-                    isSaved={savedIds.includes(ev.id)}
-                    onToggleSave={toggleSave}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  {POPULAR_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.title}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.category)}
+                      className="group relative aspect-[16/10] w-full overflow-hidden rounded-[14px] bg-[#141d23] text-left"
+                    >
+                      <Image
+                        src={cat.image}
+                        alt={cat.title}
+                        fill
+                        sizes="(min-width: 1200px) 276px, (min-width: 640px) 25vw, 50vw"
+                        className="h-full w-full object-cover brightness-75 transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                      <span className="absolute bottom-3 left-3.5 text-[15px] font-bold text-white">
+                        {cat.title}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
 
-          {/* 7. Sports */}
-          {sportEvents.length > 0 && (
-            <section aria-labelledby="heading-sports">
-              <div className="flex items-center justify-between mb-4">
-                <h2
-                  id="heading-sports"
-                  className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23]"
-                >
-                  Thể thao
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory("SPORT")}
-                  className="text-[13px] font-medium text-primary hover:underline"
-                >
-                  Khám phá Thể thao
-                </button>
-              </div>
+              {/* 6. Concerts */}
+              {concertEvents.length > 0 && (
+                <section aria-labelledby="heading-concerts">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2
+                      id="heading-concerts"
+                      className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23]"
+                    >
+                      Hòa nhạc
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory("CONCERT")}
+                      className="text-[13px] font-medium text-primary hover:underline"
+                    >
+                      Khám phá Hòa nhạc
+                    </button>
+                  </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {sportEvents.map((ev) => (
-                  <EventGridCard
-                    key={ev.id}
-                    event={ev}
-                    isSaved={savedIds.includes(ev.id)}
-                    onToggleSave={toggleSave}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    {concertEvents.map((ev) => (
+                      <EventGridCard
+                        key={ev.id}
+                        event={ev}
+                        canFavorite={canFavorite}
+                        isSaved={savedSet.has(ev.id)}
+                        pending={isPendingFor(ev.id)}
+                        onToggleSave={toggleFavorite}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
 
-          {/* 8. Theater & Comedy */}
-          {theaterEvents.length > 0 && (
-            <section aria-labelledby="heading-theater">
-              <div className="flex items-center justify-between mb-4">
-                <h2
-                  id="heading-theater"
-                  className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23]"
-                >
-                  Sân khấu &amp; Hài kịch
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory("THEATER")}
-                  className="text-[13px] font-medium text-primary hover:underline"
-                >
-                  Khám phá Sân khấu
-                </button>
-              </div>
+              {/* 7. Sports */}
+              {sportEvents.length > 0 && (
+                <section aria-labelledby="heading-sports">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2
+                      id="heading-sports"
+                      className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23]"
+                    >
+                      Thể thao
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory("SPORT")}
+                      className="text-[13px] font-medium text-primary hover:underline"
+                    >
+                      Khám phá Thể thao
+                    </button>
+                  </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {theaterEvents.map((ev) => (
-                  <EventGridCard
-                    key={ev.id}
-                    event={ev}
-                    isSaved={savedIds.includes(ev.id)}
-                    onToggleSave={toggleSave}
-                  />
-                ))}
-              </div>
-            </section>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    {sportEvents.map((ev) => (
+                      <EventGridCard
+                        key={ev.id}
+                        event={ev}
+                        canFavorite={canFavorite}
+                        isSaved={savedSet.has(ev.id)}
+                        pending={isPendingFor(ev.id)}
+                        onToggleSave={toggleFavorite}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* 8. Theater & Comedy */}
+              {theaterEvents.length > 0 && (
+                <section aria-labelledby="heading-theater">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2
+                      id="heading-theater"
+                      className="text-[19px] font-bold tracking-[-0.01em] text-[#141d23]"
+                    >
+                      Sân khấu &amp; Hài kịch
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory("THEATER")}
+                      className="text-[13px] font-medium text-primary hover:underline"
+                    >
+                      Khám phá Sân khấu
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    {theaterEvents.map((ev) => (
+                      <EventGridCard
+                        key={ev.id}
+                        event={ev}
+                        canFavorite={canFavorite}
+                        isSaved={savedSet.has(ev.id)}
+                        pending={isPendingFor(ev.id)}
+                        onToggleSave={toggleFavorite}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
 
           {/* 9. Artist Tour Notification Banner */}

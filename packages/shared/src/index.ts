@@ -13,3 +13,4 @@ export * from "./schemas/venue.schema";
 export * from "./schemas/payout.schema";
 export * from "./schemas/checkout.schema";
 export * from "./schemas/public-event.schema";
+export * from "./schemas/favorite.schema";

@@ -243,6 +243,56 @@ Lấy chi tiết sự kiện đang mở bán, dùng cho trang chi tiết (SSR) v
   - `mapKey`: khóa sơ đồ khu vực phía web (`arena-t-stage`, `stadium-concert`, `stadium-football`, `arena-basketball`, `theater`), `null` khi sự kiện không có sơ đồ.
   - `ticketTypes[].mapZone`: mã khu `data-zone` trên sơ đồ đó, `null` khi hạng vé không gắn khu.
 
+### Sự kiện yêu thích của người mua (`/buyer/favorites`)
+
+#### `GET /api/v1/buyer/favorites`
+
+Lấy danh sách `eventId` đang ở trạng thái `PUBLISHED` mà người mua hiện tại đã lưu yêu thích, sắp theo thời điểm lưu gần nhất. Yêu cầu vai trò `BUYER`.
+
+- Response 200:
+
+```json
+{
+  "success": true,
+  "data": {
+    "eventIds": ["e1-uuid", "e2-uuid"]
+  }
+}
+```
+
+#### `POST /api/v1/buyer/favorites/:eventId`
+
+Lưu một sự kiện công khai (`PUBLISHED`) vào danh sách yêu thích của người mua hiện tại (idempotent). Yêu cầu vai trò `BUYER`.
+
+- Trả 404 `EVENT_NOT_FOUND` nếu sự kiện không tồn tại hoặc chưa ở trạng thái `PUBLISHED`.
+- Response 200:
+
+```json
+{
+  "success": true,
+  "data": {
+    "eventId": "e1-uuid",
+    "isFavorite": true
+  }
+}
+```
+
+#### `DELETE /api/v1/buyer/favorites/:eventId`
+
+Bỏ lưu một sự kiện khỏi danh sách yêu thích của người mua hiện tại (idempotent). Yêu cầu vai trò `BUYER`.
+
+- Response 200:
+
+```json
+{
+  "success": true,
+  "data": {
+    "eventId": "e1-uuid",
+    "isFavorite": false
+  }
+}
+```
+
 #### `GET /api/v1/events/:id/seatmap`
 
 Lấy sơ đồ phân bố khu vực, hàng ghế và trạng thái chỗ ngồi (dùng cho hiển thị trực quan bản đồ SVG; hệ thống áp dụng tự động phân bổ ghế liền kề khi đặt vé chứ không yêu cầu người dùng chọn từng vị trí thủ công).

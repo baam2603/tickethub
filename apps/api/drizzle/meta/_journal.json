@@ -71,6 +71,13 @@
       "when": 1796070931020,
       "tag": "0009_audit_log_immutability",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796117932300,
+      "tag": "0010_event_favorites",
+      "breakpoints": true
     }
   ]
 }
