@@ -5,6 +5,7 @@ import {
   gt,
   inArray,
   lt,
+  notExists,
   notInArray,
   or,
   sql,
@@ -16,8 +17,11 @@ import {
   orderItems,
   orders,
   outbox,
+  refunds,
   seats,
+  tickets,
   ticketTypes,
+  transactions,
 } from "../../../database/schema";
 import type {
   CandidateSeat,
@@ -392,9 +396,24 @@ class DrizzleBookingTransaction implements BookingTransaction {
         and(
           inArray(orders.status, [OrderStatus.CANCELLED, OrderStatus.EXPIRED]),
           lt(orders.updatedAt, olderThan),
-          sql`NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = ${orders.id})`,
-          sql`NOT EXISTS (SELECT 1 FROM tickets t WHERE t.order_id = ${orders.id})`,
-          sql`NOT EXISTS (SELECT 1 FROM refunds r WHERE r.order_id = ${orders.id})`,
+          notExists(
+            this.tx
+              .select({ id: transactions.id })
+              .from(transactions)
+              .where(eq(transactions.orderId, orders.id)),
+          ),
+          notExists(
+            this.tx
+              .select({ id: tickets.id })
+              .from(tickets)
+              .where(eq(tickets.orderId, orders.id)),
+          ),
+          notExists(
+            this.tx
+              .select({ id: refunds.id })
+              .from(refunds)
+              .where(eq(refunds.orderId, orders.id)),
+          ),
         ),
       )
       .orderBy(asc(orders.updatedAt))
