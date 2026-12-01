@@ -98,13 +98,16 @@ function PublicHeaderInner() {
         scrimClass,
       )}
       center={
-        <nav aria-label="Danh mục chính" className="ml-2 hidden gap-5 md:flex">
+        <nav
+          aria-label="Danh mục chính"
+          className="hidden justify-center gap-5 md:flex lg:absolute lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2"
+        >
           {NAV_CATEGORIES.map((c) => (
             <Link
               key={c.code}
               href={`/?category=${c.code}#events-list`}
               aria-current={activeCategory === c.code ? "page" : undefined}
-              className="flex min-h-11 items-center text-[15px] whitespace-nowrap decoration-2 underline-offset-8 hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline"
+              className="flex min-h-11 items-center text-[15px] whitespace-nowrap text-foreground decoration-2 underline-offset-8 transition-colors hover:underline aria-[current=page]:font-semibold aria-[current=page]:underline motion-reduce:transition-none"
             >
               {c.label}
             </Link>

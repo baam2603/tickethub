@@ -24,7 +24,7 @@ Ngoại lệ: logo dùng độ đậm 800, cỡ 24px (điện thoại 20px).
 
 ## Header chung
 
-Trang công khai, đặt vé, thanh toán và đơn hàng dùng `shared/ui/site-header.tsx`. Góc phải là `HeaderActions` của `features/identity`: "Vé của tôi" chỉ hiện với người mua đã đăng nhập, rồi tới menu tài khoản hoặc nút "Đăng nhập". Tìm kiếm chỉ có ở trang công khai. Trang thanh toán không có "Đăng xuất" trong menu. Cổng Ban tổ chức dùng header chung với hai mục "Sự kiện" và "Vận hành"; nút "Tạo sự kiện" nằm cùng hàng với tiêu đề "Sự kiện" trên trang `/organizer/events`. Cổng Quản trị chưa chuyển.
+Trang công khai, đặt vé, thanh toán và đơn hàng dùng `shared/ui/site-header.tsx`. Các danh mục khám phá trên trang công khai (`Hòa nhạc`, `Thể thao`, `Sân khấu`) đặt ở giữa header; các liên kết điều hướng tài khoản và cổng làm việc (`Sự kiện`, `Vận hành`, `Vé của tôi`) đặt về bên phải theo dạng chữ trơn, gạch chân ở mục đang chọn (riêng trên màn hình hẹp giữ biểu tượng gọn cho `Vé của tôi`). Góc phải là `HeaderActions` của `features/identity`: "Vé của tôi" chỉ hiện với người mua đã đăng nhập, rồi tới menu tài khoản hoặc nút "Đăng nhập". Tìm kiếm chỉ có ở trang công khai. Trang thanh toán không có "Đăng xuất" trong menu. Cổng Ban tổ chức dùng header chung với hai mục "Sự kiện" và "Vận hành"; nút "Tạo sự kiện" nằm cùng hàng với tiêu đề "Sự kiện" trên trang `/organizer/events`. Cổng Quản trị chưa chuyển.
 
 ## Kiểm tra tự động
 

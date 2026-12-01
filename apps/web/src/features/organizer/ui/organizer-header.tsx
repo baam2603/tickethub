@@ -29,15 +29,17 @@ export function OrganizerHeader() {
       className="sticky top-0 z-30 pb-2 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-5 before:-z-10 before:bg-linear-to-b before:from-checkout-page before:from-60% before:to-transparent"
       logoClassName="max-[359px]:text-[17px]"
       center={
-        <div className="flex items-center sm:gap-2">
+        <div className="flex items-center justify-end gap-4 pr-2 max-[359px]:gap-3 max-[359px]:pr-1 sm:gap-5">
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               aria-current={link.active ? "page" : undefined}
               className={cn(
-                "flex h-11 items-center rounded-full px-2 text-[13px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-ring sm:px-4 sm:text-[15px]",
-                link.active ? "bg-foreground text-background" : "hover:bg-fill",
+                "flex min-h-11 items-center text-[13px] whitespace-nowrap decoration-2 underline-offset-8 transition-colors focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none sm:text-[15px]",
+                link.active
+                  ? "font-semibold text-foreground underline"
+                  : "text-muted-foreground hover:text-foreground hover:underline",
               )}
             >
               {link.label}

@@ -51,14 +51,14 @@ export function MyTicketsLink({
       aria-label="Vé của tôi"
       aria-current={current ? "page" : undefined}
       className={cn(
-        "flex size-11 items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition-colors motion-reduce:transition-none sm:w-auto sm:px-4",
+        "flex size-11 items-center justify-center gap-1.5 rounded-full text-[15px] whitespace-nowrap decoration-2 underline-offset-8 transition-colors hover:text-foreground max-sm:hover:bg-fill sm:w-auto sm:rounded-none sm:px-2 sm:hover:underline motion-reduce:transition-none",
         current
-          ? "bg-foreground text-background"
-          : "bg-fill text-foreground hover:bg-fill-hover",
+          ? "font-semibold text-foreground sm:underline"
+          : "text-muted-foreground",
         className,
       )}
     >
-      <Ticket aria-hidden="true" className="size-4.5" />
+      <Ticket aria-hidden="true" className="size-4.5 shrink-0" />
       <span className="hidden sm:inline">Vé của tôi</span>
     </Link>
   );
