@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Plus } from "lucide-react";
 import { HeaderActions } from "@/features/identity";
 import { cn } from "@/shared/lib/utils";
 import { SiteHeader } from "@/shared/ui/site-header";
@@ -12,7 +11,6 @@ export function OrganizerHeader() {
   const isOperations =
     /^\/organizer\/(dashboard|staff|gate-monitor)(?:\/|$)/.test(pathname) ||
     /^\/organizer\/events\/[^/]+\/stats$/.test(pathname);
-  const isCreate = pathname.startsWith("/organizer/events/new");
   const links = [
     {
       href: "/organizer/events",
@@ -47,21 +45,7 @@ export function OrganizerHeader() {
           ))}
         </div>
       }
-      actions={
-        <>
-          {!isOperations && !isCreate && (
-            <Link
-              href="/organizer/events/new"
-              aria-label="Tạo sự kiện"
-              className="flex size-11 items-center justify-center rounded-full bg-primary text-[15px] font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary-strong sm:w-auto sm:px-6"
-            >
-              <Plus aria-hidden="true" className="size-4 sm:hidden" />
-              <span className="hidden sm:inline">Tạo sự kiện</span>
-            </Link>
-          )}
-          <HeaderActions />
-        </>
-      }
+      actions={<HeaderActions />}
     />
   );
 }

@@ -1213,7 +1213,8 @@ for (const width of [320, 390, 1280]) {
     await page.goto("/organizer/events");
     const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
     await expect(nav.getByRole("link", { name: "Vận hành" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Tạo sự kiện" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Tạo sự kiện" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Tạo sự kiện" })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Tài khoản" })).toBeVisible();
     expect(
       await page.evaluate(
@@ -1230,7 +1231,9 @@ for (const width of [320, 390, 1280]) {
       "aria-current",
       "page",
     );
-    await expect(nav.getByRole("link", { name: "Tạo sự kiện" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Tạo sự kiện" })).toHaveCount(
+      0,
+    );
     await expect(
       page.getByRole("heading", { level: 1, name: "Vận hành" }),
     ).toBeVisible();
