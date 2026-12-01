@@ -1097,6 +1097,15 @@ Truy vấn danh sách lịch sử kiểm toán bất biến theo sự kiện ph�
 }
 ```
 
+#### `GET /api/v1/admin/transactions`
+
+Tra cứu giao dịch trực tiếp từ sổ thanh toán của TicketHub. Chỉ tài khoản `ADMIN` đang hoạt động được truy cập.
+
+- Query `q` đối chiếu chính xác mã đơn, mã tham chiếu VNPay hoặc số giao dịch VNPay, bỏ qua hoa thường và khoảng trắng ở đầu/cuối. `status` lọc theo `PENDING`, `SUCCESS`, `FAILED`. `page` mặc định 1, `limit` mặc định 20 và tối đa 100.
+- HTTP 200 trả `data: { items, meta: { page, limit, hasMore } }`. Kết quả sắp xếp theo thời điểm tạo giao dịch giảm dần. Mỗi dòng có mã đơn, trạng thái đơn, tên sự kiện, mã thanh toán, số tiền, trạng thái và thời điểm.
+- `refundAmounts` tổng hợp theo đơn và theo từng trạng thái hoàn. Giá trị `null` nghĩa là chưa có khoản hoàn ở trạng thái đó. Tiền tính theo VND. API không trả thông tin cá nhân hoặc dữ liệu callback.
+- Tab **Giao dịch** tại `/admin/dashboard?view=transactions` cập nhật mỗi 15 giây khi đang mở. Kết quả đối soát theo báo cáo nhập được xem ở tab **Đối soát**.
+
 #### `GET /api/v1/admin/reconciliations`
 
 Đọc kết quả job đối soát VNPay gần nhất theo sự kiện.

@@ -6,6 +6,7 @@ import {
   Param,
   Query,
   Body,
+  Header,
   Req,
   UseGuards,
   ParseUUIDPipe,
@@ -28,6 +29,7 @@ import {
 } from "../../identity/interface/decorators/current-user.decorator";
 import {
   UserRole,
+  AdminTransactionQuerySchema,
   ReconciliationQuerySchema,
   PayoutFilterQuerySchema,
   GeneratePayoutSchema,
@@ -54,6 +56,26 @@ export class AdminPayoutsController {
     @Inject(ReconciliationQueries)
     private readonly reconciliationQueries: ReconciliationQueries,
   ) {}
+
+  @Get("transactions")
+  @Header("Cache-Control", "no-store")
+  async getTransactions(@Query() query: unknown) {
+    const parsed = AdminTransactionQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        success: false,
+        error: {
+          code: "INVALID_QUERY_PARAMS",
+          message: "Tham số tra cứu giao dịch không hợp lệ",
+          details: parsed.error.format(),
+        },
+      });
+    }
+    const data = await mapPayoutErrors(() =>
+      this.payoutQueries.getAdminTransactions(parsed.data),
+    );
+    return { success: true, data };
+  }
 
   // GET /api/v1/admin/reconciliations
   // Doi soat giao dich VNPay va he thong

@@ -1,3 +1,4 @@
+import type { AdminTransactionQuery } from "@tickethub/shared";
 import type {
   OrganizerPayoutQueryDto,
   PayoutFilterQueryDto,
@@ -11,6 +12,10 @@ export class PayoutQueries {
   /** Token còn hạn không đủ: tài khoản Admin phải còn hoạt động. */
   isActiveAdmin(userId: string) {
     return this.query.isActiveAdmin(userId);
+  }
+
+  getAdminTransactions(filter: AdminTransactionQuery) {
+    return this.query.listTransactions(filter);
   }
 
   getAdminPayouts(filter: PayoutFilterQueryDto) {

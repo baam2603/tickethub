@@ -265,6 +265,125 @@ describe("W06 BE2: đối soát VNPay và quyết toán UC11 qua HTTP", () => {
     await sqlClient.end();
   });
 
+  it("liệt kê giao dịch và khoản hoàn trước khi có báo cáo đối soát", async () => {
+    const path = "/admin/transactions";
+    assert.equal((await fetch(base + "/api/v1" + path)).status, 401);
+    assert.equal(
+      (await http(path, { actor: buyer, role: "BUYER" })).status,
+      403,
+    );
+    assert.equal((await http(path, { actor: buyer })).status, 403);
+    assert.equal((await http(path + "?limit=101")).status, 400);
+    const beforeReport = await http(
+      `/admin/reconciliations?eventId=${eventId}`,
+    );
+    assert.equal((await beforeReport.json()).data.report, null);
+
+    const [otherOrder] = await db
+      .insert(orders)
+      .values({
+        orderCode: `W06-${randomUUID().slice(0, 24)}`,
+        userId: buyer,
+        eventId: otherEvent,
+        totalAmount: "7000",
+        finalAmount: "7000",
+        expiresAt: now,
+        status: "PAID",
+      })
+      .returning({ id: orders.id });
+    assert.ok(otherOrder);
+    const [otherRefund] = await db
+      .insert(refunds)
+      .values({
+        orderId: otherOrder.id,
+        status: "PENDING",
+        amount: "7000",
+        reason: "Khoản hoàn của đơn khác",
+        idempotencyKey: randomUUID(),
+      })
+      .returning({ id: refunds.id });
+    assert.ok(otherRefund);
+
+    const response = await http(
+      `${path}?q=${paymentRef.toLowerCase()}&status=SUCCESS`,
+    );
+    await db.delete(refunds).where(eq(refunds.id, otherRefund.id));
+    await db.delete(orders).where(eq(orders.id, otherOrder.id));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const { data } = await response.json();
+    assert.equal(data.items.length, 1);
+    const row = data.items[0];
+    assert.equal(row.orderStatus, "PAID");
+    assert.equal(row.status, "SUCCESS");
+    assert.equal(row.amount, 100_000);
+    assert.equal(row.payDate, now.toISOString());
+    assert.deepEqual(row.refundAmounts, {
+      PENDING: null,
+      PROCESSING: null,
+      COMPLETED: 20_000,
+      FAILED: null,
+    });
+    assert.ok(!("rawCallback" in row) && !("userId" in row));
+    assert.deepEqual(
+      (await (await http(`${path}?q=${paymentNumber}`)).json()).data.items,
+      [row],
+    );
+    assert.deepEqual(
+      (await (await http(`${path}?q=${row.orderCode}`)).json()).data.items,
+      [row],
+    );
+    assert.deepEqual(
+      (await (await http(`${path}?q=${row.orderCode}&status=FAILED`)).json())
+        .data.items,
+      [],
+    );
+
+    const [attempt] = await db
+      .insert(transactions)
+      .values({
+        orderId,
+        transactionRef: randomUUID(),
+        amount: "100000",
+        status: "PENDING",
+        idempotencyKey: randomUUID(),
+        createdAt: new Date(now.getTime() + 1_000),
+      })
+      .returning({ id: transactions.id });
+    const [refund] = await db
+      .insert(refunds)
+      .values({
+        orderId,
+        status: "PENDING",
+        amount: "3500",
+        reason: "Theo dõi yêu cầu hoàn",
+        idempotencyKey: randomUUID(),
+      })
+      .returning({ id: refunds.id });
+    try {
+      const paged = `${path}?q=${row.orderCode}&limit=1`;
+      const first = (await (await http(paged)).json()).data;
+      assert.equal(first.items[0].status, "PENDING");
+      assert.equal(first.items[0].refundAmounts.PENDING, 3500);
+      assert.equal(first.items[0].refundAmounts.COMPLETED, 20_000);
+      assert.deepEqual(first.meta, { page: 1, limit: 1, hasMore: true });
+      const second = (await (await http(paged + "&page=2")).json()).data;
+      assert.equal(second.items[0].id, row.id);
+      assert.deepEqual(second.meta, { page: 2, limit: 1, hasMore: false });
+
+      await db
+        .update(refunds)
+        .set({ status: "PROCESSING" })
+        .where(eq(refunds.id, refund!.id));
+      const updated = (await (await http(paged)).json()).data.items[0];
+      assert.equal(updated.refundAmounts.PENDING, null);
+      assert.equal(updated.refundAmounts.PROCESSING, 3500);
+    } finally {
+      await db.delete(refunds).where(eq(refunds.id, refund!.id));
+      await db.delete(transactions).where(eq(transactions.id, attempt!.id));
+    }
+  });
+
   it("yêu cầu ADMIN và chỉ chốt sự kiện đã qua giờ kết thúc", async () => {
     assert.equal(
       (

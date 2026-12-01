@@ -1,4 +1,8 @@
-import type { ReconciliationQueryDto } from "@tickethub/shared";
+import type {
+  AdminTransactionPage,
+  AdminTransactionQuery,
+  ReconciliationQueryDto,
+} from "@tickethub/shared";
 import type { ApprovalIntent } from "./approval-intent";
 import type {
   Paged,
@@ -136,6 +140,9 @@ export interface SettlementAlerts {
 }
 
 export interface PayoutQueryPort {
+  listTransactions(
+    filter: AdminTransactionQuery,
+  ): Promise<AdminTransactionPage>;
   isActiveAdmin(userId: string): Promise<boolean>;
   findOrganizerProfileId(userId: string): Promise<string | null>;
   listForAdmin(
