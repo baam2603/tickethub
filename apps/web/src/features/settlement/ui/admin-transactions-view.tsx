@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { RefundStatus, TransactionStatus } from "@tickethub/shared";
 import { formatDateTimeVi, formatVndCurrency } from "@/shared/lib/format-vi";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { PageNavigation } from "@/shared/ui/page-navigation";
 import {
   Table,
   TableBody,
@@ -42,7 +43,6 @@ export function AdminTransactionsView() {
       if (filters.status) params.set("status", filters.status);
       return getAdminTransactions(params, signal);
     },
-    placeholderData: keepPreviousData,
     refetchInterval: 15_000,
     retry: false,
   });
@@ -50,6 +50,7 @@ export function AdminTransactionsView() {
 
   return (
     <div className="space-y-4">
+      <h2 className="text-lg font-semibold">Giao dịch thanh toán</h2>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -82,6 +83,20 @@ export function AdminTransactionsView() {
           </select>
         </label>
         <Button variant="outline">Áp dụng</Button>
+        {(filters.q || filters.status) && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setInput("");
+              setStatus("");
+              setFilters({ q: "", status: "" });
+              setPage(1);
+            }}
+          >
+            Xóa bộ lọc
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -140,7 +155,15 @@ export function AdminTransactionsView() {
                         )}
                       </TableCell>
                       <TableCell>{formatVndCurrency(row.amount)}</TableCell>
-                      <TableCell>
+                      <TableCell
+                        className={
+                          row.status === "SUCCESS"
+                            ? "text-success"
+                            : row.status === "FAILED"
+                              ? "text-destructive"
+                              : "text-muted-foreground"
+                        }
+                      >
                         {paymentLabels[row.status] ?? row.status}
                       </TableCell>
                       <TableCell>
@@ -173,28 +196,11 @@ export function AdminTransactionsView() {
               </TableBody>
             </Table>
           </div>
-          <nav
-            aria-label="Phân trang giao dịch"
-            className="flex items-center gap-3 text-sm"
-          >
-            <Button
-              type="button"
-              variant="outline"
-              disabled={page === 1 || transactions.isPlaceholderData}
-              onClick={() => setPage((current) => current - 1)}
-            >
-              Trang trước
-            </Button>
-            <span>Trang {data.meta.page}</span>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!data.meta.hasMore || transactions.isPlaceholderData}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Trang sau
-            </Button>
-          </nav>
+          <PageNavigation
+            page={data.meta.page}
+            hasMore={data.meta.hasMore}
+            onChange={setPage}
+          />
         </>
       )}
     </div>
