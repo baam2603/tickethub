@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { RefundStatus, TransactionStatus } from "@tickethub/shared";
 import { formatDateTimeVi, formatVndCurrency } from "@/shared/lib/format-vi";
 import { Button } from "@/shared/ui/button";
+import { CustomSelect } from "@/shared/ui/custom-select";
 import { Input } from "@/shared/ui/input";
 import { PageNavigation } from "@/shared/ui/page-navigation";
 import {
@@ -30,10 +31,14 @@ const refundLabels: Record<RefundStatus, string> = {
   FAILED: "Hoàn tiền thất bại",
 };
 
+const statusOptions = [
+  { value: "", label: "Tất cả" },
+  ...Object.entries(paymentLabels).map(([value, label]) => ({ value, label })),
+];
+
 export function AdminTransactionsView() {
   const [input, setInput] = useState("");
   const [filters, setFilters] = useState({ q: "", status: "" });
-  const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const transactions = useQuery({
     queryKey: ["adminTransactions", filters, page],
@@ -43,7 +48,7 @@ export function AdminTransactionsView() {
       if (filters.status) params.set("status", filters.status);
       return getAdminTransactions(params, signal);
     },
-    refetchInterval: 15_000,
+    refetchInterval: (query) => (query.state.error ? false : 15_000),
     retry: false,
   });
   const data = transactions.data;
@@ -55,7 +60,7 @@ export function AdminTransactionsView() {
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          setFilters({ q: input.trim(), status });
+          setFilters((prev) => ({ ...prev, q: input.trim() }));
           setPage(1);
         }}
       >
@@ -67,21 +72,20 @@ export function AdminTransactionsView() {
             maxLength={100}
           />
         </label>
-        <label className="grid gap-1.5 text-sm">
-          Trạng thái thanh toán
-          <select
-            className="h-9 rounded-md border bg-background px-2"
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          >
-            <option value="">Tất cả</option>
-            {Object.entries(paymentLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="grid gap-1.5 text-sm">
+          <label htmlFor="admin-tx-status">Trạng thái thanh toán</label>
+          <CustomSelect
+            id="admin-tx-status"
+            ariaLabel="Trạng thái thanh toán"
+            value={filters.status}
+            onChange={(next) => {
+              setFilters((prev) => ({ ...prev, status: next }));
+              setPage(1);
+            }}
+            options={statusOptions}
+            className="w-48"
+          />
+        </div>
         <Button variant="outline">Áp dụng</Button>
         {(filters.q || filters.status) && (
           <Button
@@ -89,7 +93,6 @@ export function AdminTransactionsView() {
             variant="ghost"
             onClick={() => {
               setInput("");
-              setStatus("");
               setFilters({ q: "", status: "" });
               setPage(1);
             }}

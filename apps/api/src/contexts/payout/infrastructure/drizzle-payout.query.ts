@@ -75,6 +75,7 @@ export class DrizzlePayoutQuery implements PayoutQueryPort {
         .where(
           and(
             status ? eq(transactions.status, status) : undefined,
+            // shortcut: upper() tim khong phan biet hoa thuong; them functional index upper() neu tra cuu ma tang manh.
             code
               ? or(
                   sql`upper(${orders.orderCode}) = ${code}`,
