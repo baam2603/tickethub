@@ -1,5 +1,5 @@
 export type RefundErrorKind =
-  "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST" | "CONFLICT";
+  "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST" | "CONFLICT" | "UNPROCESSABLE";
 
 /**
  * Loi nghiep vu cua context Refund. Tang domain khong phu thuoc HTTP;
@@ -24,9 +24,15 @@ export const refundErrors = {
   orderNotPaid: () => new RefundDomainError("BAD_REQUEST", "ORDER_NOT_PAID"),
   policyNotEligible: () =>
     new RefundDomainError(
-      "BAD_REQUEST",
+      "UNPROCESSABLE",
       "REFUND_POLICY_NOT_ELIGIBLE: Event policy does not allow refund at this time",
     ),
+  idempotencyConflict: () =>
+    new RefundDomainError("CONFLICT", "REFUND_IDEMPOTENCY_KEY_CONFLICT"),
+  noRefundAmount: () =>
+    new RefundDomainError("UNPROCESSABLE", "REFUND_AMOUNT_NOT_POSITIVE"),
+  ticketAlreadyCheckedIn: () =>
+    new RefundDomainError("UNPROCESSABLE", "TICKET_ALREADY_CHECKED_IN"),
   ticketNotEligible: (ticketId: string, status: string) =>
     new RefundDomainError(
       "CONFLICT",

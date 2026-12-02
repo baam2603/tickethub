@@ -6,6 +6,11 @@ export interface RefundEventInfo {
   startTime: Date;
 }
 
+export interface StoredIdempotentRefund {
+  response: RefundExecuteResponse;
+  ticketIds?: string[];
+}
+
 /** Cong doc (khong giao dich) dung cho xem truoc hoan tien. */
 export interface RefundQueryPort {
   findOrderWithEvent(
@@ -19,7 +24,7 @@ export interface RefundQueryPort {
   findIdempotentResponse(
     key: string,
     userId: string,
-  ): Promise<RefundExecuteResponse | null>;
+  ): Promise<StoredIdempotentRefund | null>;
 }
 
 export interface NewRefundRecord {
@@ -74,6 +79,7 @@ export interface RefundTransaction {
     key: string,
     userId: string,
     response: RefundExecuteResponse,
+    ticketIds?: string[],
   ): Promise<void>;
 }
 

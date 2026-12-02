@@ -26,6 +26,7 @@ import type {
   RefundRequestedOutboxPayload,
   RefundTransaction,
   RefundUnitOfWork,
+  StoredIdempotentRefund,
 } from "../domain/refund.ports";
 import type { RefundableOrder, RefundableTicket } from "../domain/refund-rules";
 
@@ -119,7 +120,7 @@ export class DrizzleRefundQuery implements RefundQueryPort {
   async findIdempotentResponse(
     key: string,
     userId: string,
-  ): Promise<RefundExecuteResponse | null> {
+  ): Promise<StoredIdempotentRefund | null> {
     const row = await db.query.idempotencyKeys.findFirst({
       where: and(
         eq(idempotencyKeys.key, key),
@@ -127,9 +128,25 @@ export class DrizzleRefundQuery implements RefundQueryPort {
         gt(idempotencyKeys.expiresAt, new Date()),
       ),
     });
-    return row?.responseBody
-      ? (row.responseBody as RefundExecuteResponse)
-      : null;
+    const body = row?.responseBody;
+    if (!body || typeof body !== "object") return null;
+    if (
+      "response" in body &&
+      body.response &&
+      typeof body.response === "object"
+    ) {
+      const ticketIds =
+        "ticketIds" in body &&
+        Array.isArray(body.ticketIds) &&
+        body.ticketIds.every((id): id is string => typeof id === "string")
+          ? body.ticketIds
+          : undefined;
+      return {
+        response: body.response as RefundExecuteResponse,
+        ...(ticketIds ? { ticketIds } : {}),
+      };
+    }
+    return { response: body as RefundExecuteResponse };
   }
 }
 
@@ -309,13 +326,14 @@ class DrizzleRefundTransaction implements RefundTransaction {
     key: string,
     userId: string,
     response: RefundExecuteResponse,
+    ticketIds?: string[],
   ) {
     await this.tx.insert(idempotencyKeys).values({
       key,
       userId,
       path: "/api/v1/refund/request",
       responseStatus: 201,
-      responseBody: response,
+      responseBody: ticketIds ? { response, ticketIds } : response,
       expiresAt: new Date(Date.now() + IDEMPOTENCY_TTL_MS),
     });
   }

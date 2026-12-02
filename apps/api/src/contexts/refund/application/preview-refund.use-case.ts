@@ -74,6 +74,8 @@ export class PreviewRefundUseCase {
       totalPreviouslyRefunded,
     });
 
+    if (breakdown.totalRefundAmount <= 0) throw refundErrors.noRefundAmount();
+
     return {
       orderId: order.id,
       policyType,
