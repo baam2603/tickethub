@@ -8,6 +8,7 @@ import {
   Inject,
   NotFoundException,
   Post,
+  UnprocessableEntityException,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -31,6 +32,8 @@ function toHttpException(err: RefundDomainError): Error {
       return new NotFoundException(err.message);
     case "FORBIDDEN":
       return new ForbiddenException(err.message);
+    case "UNPROCESSABLE":
+      return new UnprocessableEntityException(err.message);
     case "CONFLICT":
       return new ConflictException(err.message);
     default:

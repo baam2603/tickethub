@@ -189,7 +189,7 @@ Context `notification` chạy ba tiến trình độc lập (`pnpm --filter @tic
 
 #### Tiến trình hoàn tiền VNPay
 
-Context `payment` có thêm tiến trình `pnpm --filter @tickethub/api start:refund-processor` (`payment/interface/refund-processor.ts`). Tiến trình chỉ chạy khi `ENABLE_VNPAY_REFUND_PROCESSING=true` và cấu hình thông tin đăng nhập VNPay thật (từ chối giá trị mẫu `TEST_TMN_CODE`, `TEST_HASH_SECRET`). Quy trình xử lý mỗi sự kiện `REFUND_REQUESTED`:
+Context `payment` có tiến trình `pnpm --filter @tickethub/api start:refund-processor` (thêm `--watch` để chạy lặp mỗi 15 giây) (`payment/interface/refund-processor.ts`). Tiến trình chỉ chạy khi `ENABLE_VNPAY_REFUND_PROCESSING=true` và cấu hình thông tin đăng nhập VNPay thật (từ chối giá trị mẫu `TEST_TMN_CODE`, `TEST_HASH_SECRET`). Quy trình xử lý mỗi sự kiện `REFUND_REQUESTED`:
 
 1. Nhận sự kiện bằng cập nhật có điều kiện `PENDING` sang `PROCESSING`, đồng thời chuyển các bản ghi `refunds` sang `PROCESSING` trước khi gọi VNPay, nên tiến trình chết giữa chừng không dẫn tới gửi lặp.
 2. Gọi API hoàn tiền của VNPay (`vnp_Command=refund`, `vnp_TransactionType` là `02` khi hoàn toàn phần, `03` khi hoàn một phần) bên ngoài mọi Database Transaction. Mã `vnp_RequestId` suy ra ổn định từ định danh sự kiện outbox.
@@ -197,12 +197,12 @@ Context `payment` có thêm tiến trình `pnpm --filter @tickethub/api start:re
 
 Kết quả gọi được phân loại như sau:
 
-| Kết quả                                                     | Xử lý                                                                                    |
-| :---------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
-| Mã `00` và chữ ký phản hồi hợp lệ                           | Hoàn tất như trên                                                                        |
-| Mã từ chối rõ ràng (`02`, `03`, `91`, `93`, `95`, `97`)     | `refunds` và outbox thành `FAILED`, cần xử lý thủ công                                   |
-| Lỗi kết nối trước khi yêu cầu tới VNPay                     | Trả về `PENDING`, thử lại với khoảng lùi tăng dần, tối đa 5 lần rồi `FAILED`             |
-| Mã `94`, `99`, timeout, sai chữ ký, phản hồi không đọc được | Giữ `PROCESSING`, ghi chú lỗi, không bao giờ tự gửi lại; cần đối soát thủ công với VNPay |
+| Kết quả                                                     | Xử lý                                                                                                 |
+| :---------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
+| Mã `00` và chữ ký phản hồi hợp lệ                           | Hoàn tất như trên                                                                                     |
+| Mã từ chối rõ ràng (`02`, `03`, `91`, `93`, `95`, `97`)     | `refunds` và outbox thành `FAILED`, cần xử lý thủ công                                                |
+| Lỗi kết nối trước khi yêu cầu tới VNPay                     | Trả về `PENDING`, thử lại với khoảng lùi tăng dần, hết 3 lần thử, khoản hoàn và outbox thành `FAILED` |
+| Mã `94`, `99`, timeout, sai chữ ký, phản hồi không đọc được | Giữ `PROCESSING`, ghi chú lỗi, không bao giờ tự gửi lại; cần đối soát thủ công với VNPay              |
 
 Thời điểm giao dịch gốc (`vnp_TransactionDate`) lấy từ `vnp_CreateDate` lưu trong `transactions.raw_callback` khi tạo URL thanh toán; thiếu thì dùng `created_at` của giao dịch. Cách xử lý này chưa được kiểm chứng với môi trường sandbox thật của VNPay, chỉ được kiểm thử với máy chủ HTTP giả cục bộ.
 

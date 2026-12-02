@@ -1,6 +1,7 @@
 import { errorCodeOf } from "./helpers/http-error";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { eq, and, inArray } from "drizzle-orm";
 import { createBookingCommands } from "../src/contexts/booking/booking.composition";
 import type { BookingCommands } from "../src/contexts/booking/application/booking-commands.service";
@@ -14,6 +15,7 @@ import {
   orders,
   orderItems,
   organizerProfiles,
+  transactions,
 } from "../src/database/schema";
 import {
   UserRole,
@@ -192,6 +194,9 @@ describe("W03-BE1: Atomic Seat Hold (UC04) Verification", () => {
         await db
           .delete(orderItems)
           .where(inArray(orderItems.orderId, orderIds));
+        await db
+          .delete(transactions)
+          .where(inArray(transactions.orderId, orderIds));
         await db.delete(orders).where(inArray(orders.id, orderIds));
       }
 
@@ -424,6 +429,40 @@ describe("W03-BE1: Atomic Seat Hold (UC04) Verification", () => {
       });
       assert.equal(reclaimedSeat?.status, SeatStatus.AVAILABLE);
       assert.equal(reclaimedSeat?.holdOrderId, null);
+    });
+
+    it("Xóa đơn giữ chỗ cũ và giữ đơn đã tạo giao dịch VNPay", async () => {
+      const old = new Date(Date.now() - 48 * 60 * 60 * 1000);
+      const [untouched, withTransaction] = await db
+        .insert(orders)
+        .values(
+          [OrderStatus.EXPIRED, OrderStatus.CANCELLED].map((status) => ({
+            orderCode: randomUUID().replaceAll("-", ""),
+            userId: testBuyer4Id,
+            eventId: regularEventId,
+            totalAmount: "200000",
+            finalAmount: "200000",
+            status,
+            expiresAt: old,
+            updatedAt: old,
+          })),
+        )
+        .returning({ id: orders.id });
+      assert.ok(untouched && withTransaction);
+      await db.insert(transactions).values({
+        orderId: withTransaction.id,
+        transactionRef: randomUUID(),
+        idempotencyKey: randomUUID(),
+        amount: "200000",
+      });
+
+      await bookingService.pruneStaleUnpaidHolds();
+
+      const remaining = await db
+        .select({ id: orders.id })
+        .from(orders)
+        .where(inArray(orders.id, [untouched.id, withTransaction.id]));
+      assert.deepEqual(remaining, [withTransaction]);
     });
   });
 });

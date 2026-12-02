@@ -11,6 +11,10 @@ mỗi giờ, quá 7 ngày thì chuyển xử lý tay (`REFUND_PENDING_MANUAL_REV
 Tài liệu VNPay không nói lệnh hoàn được nhận trả mã nào, cũng không bảo đảm QueryDR trả lại
 `vnp_OrderInfo` của lệnh hoàn một phần: phải kiểm tra hai điểm này trên Sandbox thật trước khi bật.
 
+Khi lỗi kết nối chắc chắn xảy ra trước khi VNPay nhận lệnh, worker thử lại với thời gian chờ tăng dần. Hết ba lần thử, cả tác vụ outbox và khoản hoàn chuyển `FAILED` và worker tạo audit `VNPAY_REFUND_MANUAL_REVIEW`. Người mua thấy **Hoàn tiền thất bại** ở chi tiết đơn. Khoản có kết quả chưa rõ vẫn đi theo QueryDR và giữ trạng thái `PROCESSING` để đối soát an toàn. Migration `0012_reconcile_exhausted_refunds` đồng bộ trạng thái các khoản cũ hết lượt thử với lỗi `VNPay unreachable`.
+
+Vé đã check-in, ngoài thời hạn hoặc không còn số tiền có thể hoàn trả HTTP 422 trước khi thu hồi vé. Chỉ dùng trạng thái `COMPLETED` của khoản hoàn để xác nhận VNPay đã hoàn tiền.
+
 IPN thành công đến muộn cho đơn đã `CANCELLED` hoặc sự kiện không còn `PUBLISHED` dẫn đến hoàn
 100%, kể cả còn vé. Đơn hết hạn giữ chỗ ở sự kiện còn mở có thể được khôi phục nếu kho còn đủ.
 
@@ -21,7 +25,7 @@ IPN thành công đến muộn cho đơn đã `CANCELLED` hoặc sự kiện kh�
 - Đặt `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` qua cấu hình bí mật của tiến trình API và worker. Dùng mã merchant và khóa Sandbox đã được cấp.
 - Dùng `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` cho `VNPAY_URL` và endpoint merchant Sandbox cho `VNPAY_API_URL`. Bật hỗ trợ proxy theo cấu hình Node của môi trường nếu cần.
 - Đặt `VNPAY_RETURN_URL` thành trang kết quả do FE triển khai. PR backend cung cấp API đọc trạng thái và gọi QueryDR. Trang kết quả và thao tác hiển thị thuộc phần tích hợp FE. Đăng ký IPN HTTPS có thể truy cập từ VNPay tại `/api/v1/payments/vnpay/ipn` và bật `ENABLE_VNPAY_IPN_PROCESSING=true`.
-- Đặt `VNPAY_REFUND_IP` theo IP đã đăng ký cho merchant. Bật `ENABLE_VNPAY_REFUND_PROCESSING=true` và chạy định kỳ `pnpm --filter @tickethub/api start:refund-processor`.
+- Đặt `VNPAY_REFUND_IP` theo IP đã đăng ký cho merchant. Bật `ENABLE_VNPAY_REFUND_PROCESSING=true` và chạy `pnpm --filter @tickethub/api start:refund-processor --watch` dưới trình giám sát tiến trình. Worker kiểm tra hàng đợi mỗi 15 giây. Bỏ `--watch` nếu cần xử lý một lượt.
 - Dùng cấu hình Resend riêng. Bật `ENABLE_PAYMENT_EMAIL=true`, đặt `RESEND_API_KEY` và `EMAIL_FROM`, rồi chạy định kỳ `pnpm --filter @tickethub/api start:payment-email`. Khóa idempotency của email được lấy từ ID outbox. Sự kiện email cũ hơn 3 ngày chưa gửi bị đánh dấu `PAYMENT_EMAIL_TOO_OLD` và không gửi; thư xác nhận thanh toán chỉ kèm mã vé còn hiệu lực.
 
 ## Kiểm tra

@@ -60,7 +60,7 @@ export interface RefundProcessingStore {
   }): Promise<void>;
   /**
    * Chua gui toi VNPay: tra refunds ve PENDING. Neu con luot thu thi hen thu lai outbox,
-   * neu `giveUp` thi dat outbox FAILED de doi soat thu cong.
+   * neu `giveUp` thi dat refunds va outbox FAILED de doi soat thu cong.
    */
   releaseForRetry(input: {
     eventId: string;
@@ -71,8 +71,13 @@ export interface RefundProcessingStore {
     message: string;
     now: Date;
   }): Promise<void>;
-  /** Het so lan thu hoac du lieu khong hop le: outbox FAILED (refunds giu nguyen de doi soat). */
-  failEvent(eventId: string, message: string, now: Date): Promise<void>;
+  /** Chỉ đặt khoản hoàn FAILED nếu đã xác định lệnh chưa gửi tới VNPay. */
+  failEvent(
+    eventId: string,
+    message: string,
+    now: Date,
+    unsent?: RefundRequestedPayload,
+  ): Promise<void>;
   scheduleVerification(
     eventId: string,
     attempts: number,

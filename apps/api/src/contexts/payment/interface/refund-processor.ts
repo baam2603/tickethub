@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { VnpayQueryGateway } from "../infrastructure/vnpay-query.gateway";
 import {
   flushPaymentMonitoring,
@@ -40,16 +41,42 @@ async function main() {
     console,
     new VnpayQueryGateway(),
   );
-  const result = await useCase.run();
-  console.log(
-    JSON.stringify({ event: "vnpay.refund.batch_completed", ...result }),
-  );
-  if (result.uncertain || result.failed || result.rejected)
-    paymentSignal("vnpay.refund.manual_review", "warning", {
-      uncertain: result.uncertain,
-      failed: result.failed,
-      rejected: result.rejected,
-    });
+  const watch = process.argv.includes("--watch");
+  const shutdown = new AbortController();
+  const stop = () => shutdown.abort();
+  if (watch) {
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+  }
+  try {
+    do {
+      const result = await useCase.run();
+      if (!watch || result.found)
+        console.log(
+          JSON.stringify({ event: "vnpay.refund.batch_completed", ...result }),
+        );
+      if (result.uncertain || result.failed || result.rejected)
+        paymentSignal("vnpay.refund.manual_review", "warning", {
+          uncertain: result.uncertain,
+          failed: result.failed,
+          rejected: result.rejected,
+        });
+      if (!watch || shutdown.signal.aborted) break;
+      await flushPaymentMonitoring();
+      await delay(15_000, undefined, { signal: shutdown.signal });
+    } while (!shutdown.signal.aborted);
+  } catch (error) {
+    if (
+      !shutdown.signal.aborted ||
+      !(error instanceof Error) ||
+      error.name !== "AbortError"
+    ) {
+      throw error;
+    }
+  } finally {
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
+  }
 }
 
 main()

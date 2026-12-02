@@ -12,6 +12,7 @@ import {
 import { env } from "../src/config/env.config";
 import { db, sqlClient } from "../src/database/db";
 import {
+  auditLog,
   events,
   orders,
   outbox,
@@ -22,6 +23,7 @@ import {
 import { ProcessRefundRequestsUseCase } from "../src/contexts/payment/application/process-refund-requests.use-case";
 import { DrizzleRefundProcessingStore } from "../src/contexts/payment/infrastructure/drizzle-refund-processing.store";
 import { VnpayRefundGateway } from "../src/contexts/payment/infrastructure/vnpay-refund.gateway";
+import { MAX_REFUND_ATTEMPTS } from "../src/contexts/payment/domain/refund-processing";
 import type {
   RefundOutboxEvent,
   RefundProcessingStore,
@@ -364,15 +366,24 @@ if (!isSafeTestDb) {
     const dead = await startFakeVnpayServer();
     const deadUrl = dead.url;
     await dead.close();
-    const f = await createPendingRefund({ retryCount: 4 });
+    const f = await createPendingRefund({
+      retryCount: MAX_REFUND_ATTEMPTS - 1,
+    });
 
     const res = await processor(deadUrl).run();
     assert.equal(res.failed, 1);
 
     const s = await state(f);
     assert.equal(s.event.status, OutboxStatus.FAILED);
-    assert.equal(s.refund.status, RefundStatus.PENDING);
+    assert.equal(s.refund.status, RefundStatus.FAILED);
+    assert.equal(s.refund.retryCount, MAX_REFUND_ATTEMPTS);
+    assert.ok(s.refund.processedAt);
     assert.equal(s.order.status, OrderStatus.PAYMENT_EXPIRED_REFUND_PENDING);
+    assert.equal((await processor(server.url).run()).found, 0);
+    const review = await db.query.auditLog.findFirst({
+      where: eq(auditLog.targetId, f.eventId),
+    });
+    assert.equal(review?.action, "VNPAY_REFUND_MANUAL_REVIEW");
   });
 
   test("concurrent processors send exactly one refund request per event", async () => {
@@ -425,6 +436,25 @@ if (!isSafeTestDb) {
       .from(outbox)
       .where(eq(outbox.id, f.eventId));
     assert.equal(event?.status, OutboxStatus.FAILED);
+  });
+
+  test("an unsent refund without a successful capture fails in the order history", async () => {
+    server.requests.length = 0;
+    const f = await createPendingRefund({
+      orderStatus: OrderStatus.PAID,
+      isPartial: true,
+    });
+    await db
+      .update(transactions)
+      .set({ status: TransactionStatus.FAILED })
+      .where(eq(transactions.orderId, f.orderId));
+
+    assert.equal((await processor(server.url).run()).failed, 1);
+    const s = await state(f);
+    assert.equal(s.event.status, OutboxStatus.FAILED);
+    assert.equal(s.refund.status, RefundStatus.FAILED);
+    assert.equal(s.order.status, OrderStatus.PAID);
+    assert.equal(server.requests.length, 0);
   });
 
   /** Truy vấn QueryDR giả: trả đúng giao dịch hoàn với trạng thái cho trước. */

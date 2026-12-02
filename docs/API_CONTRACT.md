@@ -832,6 +832,8 @@ Gửi yêu cầu hủy vé.
 - Response: `data` gồm `refundId`, `refundIds`, `orderId`, `status`, `refundAmount`, `cancelledTicketCount` và `orderStatus`.
 - Worker gửi một lệnh VNPay cho cả yêu cầu. Mã `02` áp dụng khi lệnh hoàn toàn bộ giao dịch gốc, mã `03` áp dụng cho khoản hoàn một phần.
 
+Preview và request trả HTTP 422 nếu vé đã soát, chính sách không cho hoàn ở thời điểm hiện tại hoặc số tiền hoàn bằng 0. Sau khi gửi yêu cầu, khoản hoàn chỉ chuyển thành `COMPLETED` khi VNPay xác nhận. Nếu chắc chắn lệnh chưa được gửi và hết lượt thử, khoản hoàn chuyển `FAILED` và có audit cho người vận hành.
+
 ### Quản trị hệ thống (`/admin`)
 
 #### `GET /api/v1/admin/organizers`
