@@ -9,6 +9,7 @@ import {
   CheckinSummarySchema,
   CheckinLogSchema,
   ExportJobSchema,
+  OrganizerPayoutPageSchema,
   CreateStaffSchema,
   CreateGateSchema,
   pageSchema,
@@ -113,6 +114,14 @@ export const organizerOperationsApi = {
       await apiClient<unknown>(
         `${eventPath(eventId)}/reports?${periodQuery(period)}`,
         { signal },
+      ),
+    );
+  },
+  async payouts(page = 1, limit = 50, signal?: AbortSignal) {
+    return OrganizerPayoutPageSchema.parse(
+      await apiClient<unknown>(
+        `/organizer/payouts?page=${page}&limit=${limit}`,
+        { cache: "no-store", signal },
       ),
     );
   },

@@ -10,12 +10,28 @@ export interface PayoutFees {
   netPayout: string;
 }
 
+export interface EventFeeRatesSnapshot {
+  platformFeeRateBps: number;
+  gatewayFeeRateBps: number;
+}
+
+export interface LatestPayoutSnapshot {
+  status: string;
+  platformFee: string;
+  gatewayFee: string;
+  netPayout: string;
+  platformFeeRateBps: number;
+  gatewayFeeRateBps: number;
+}
+
 /** Dữ liệu thô đọc từ view trong một ảnh chụp nhất quán. */
 export interface ReportSnapshot {
   summary: ReportRow | null;
   sales: ReportRow[];
   /** Lệnh quyết toán đã chi; chỉ đọc cho báo cáo toàn sự kiện. */
   payouts: PayoutFees[];
+  eventFeeRates?: EventFeeRatesSnapshot | null;
+  latestPayout?: LatestPayoutSnapshot | null;
 }
 
 export interface ExportJob {

@@ -53,6 +53,8 @@ export const events = pgTable(
       .default(RefundPolicyType.FLEXIBLE)
       .$type<RefundPolicyType>(),
     refundPolicyRules: jsonb("refund_policy_rules").notNull().default([]),
+    platformFeeRateBps: integer("platform_fee_rate_bps").notNull().default(500),
+    gatewayFeeRateBps: integer("gateway_fee_rate_bps").notNull().default(150),
     version: integer("version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

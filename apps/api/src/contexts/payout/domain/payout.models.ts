@@ -19,6 +19,8 @@ export interface Payout {
   totalRevenue: number;
   platformFee: number;
   gatewayFee: number;
+  platformFeeRateBps: number;
+  gatewayFeeRateBps: number;
   refundDeduction: number;
   netPayout: number;
   status: PayoutStatus;
@@ -40,6 +42,8 @@ export interface PayoutAmounts {
   refundDeduction: number;
   platformFee: number;
   gatewayFee: number;
+  platformFeeRateBps: number;
+  gatewayFeeRateBps: number;
   netPayout: number;
 }
 

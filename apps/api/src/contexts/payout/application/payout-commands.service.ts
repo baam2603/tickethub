@@ -10,6 +10,7 @@ import { payoutErrors } from "../domain/payout.errors";
 import type { AuditMeta, Payout } from "../domain/payout.models";
 import type {
   SettlementAlerts,
+  SettlementEvent,
   SettlementTransaction,
   SettlementUnitOfWork,
 } from "../domain/payout.ports";
@@ -36,19 +37,25 @@ async function lockClosedEvent(tx: SettlementTransaction, eventId: string) {
 async function lockPayout(tx: SettlementTransaction, payoutId: string) {
   const found = await tx.findPayout(payoutId);
   if (!found) throw payoutErrors.payoutNotFound();
-  await lockClosedEvent(tx, found.eventId);
+  const event = await lockClosedEvent(tx, found.eventId);
   const payout = await tx.lockPayout(payoutId);
   if (!payout) throw payoutErrors.payoutNotFound();
-  return payout;
+  return { payout, event };
 }
 
-async function settlementState(tx: SettlementTransaction, eventId: string) {
-  const ledger = await tx.readLedger(eventId);
+async function settlementState(
+  tx: SettlementTransaction,
+  event: SettlementEvent,
+) {
+  const ledger = await tx.readLedger(event.id);
   const hash = ledgerHash(ledger);
-  const report = await tx.findReport(eventId);
+  const report = await tx.findReport(event.id);
   return {
-    amounts: settlementAmounts(ledger),
-    verified: isReconciled(report, hash, await tx.hasOpenCase(eventId)),
+    amounts: settlementAmounts(ledger, {
+      platformFeeRateBps: event.platformFeeRateBps,
+      gatewayFeeRateBps: event.gatewayFeeRateBps,
+    }),
+    verified: isReconciled(report, hash, await tx.hasOpenCase(event.id)),
     ledgerHash: hash,
     sourceHash: report?.sourceHash ?? null,
   };
@@ -91,7 +98,7 @@ export class PayoutCommands {
         throw payoutErrors.eventPayoutAlreadyPaid();
       const { amounts, verified, sourceHash } = await settlementState(
         tx,
-        eventId,
+        event,
       );
       const state = generatedState(verified, existing);
       const saved = await tx.upsertPayout(
@@ -178,11 +185,11 @@ export class PayoutCommands {
     const { expected, onValidated } = options;
     if (!(await tx.lockActiveAdmin(adminUserId)))
       throw payoutErrors.activeAdminRequired();
-    const payout = await lockPayout(tx, payoutId);
+    const { payout, event } = await lockPayout(tx, payoutId);
     if (expected && payout.status === PayoutStatus.PAID_OUT) return payout;
     if (payout.status !== PayoutStatus.PENDING)
       throw payoutErrors.onlyPendingApprovable();
-    const state = await settlementState(tx, payout.eventId);
+    const state = await settlementState(tx, event);
     if (!state.verified || !state.sourceHash)
       throw payoutErrors.cleanReconciliationRequired();
     const stored = {
@@ -190,6 +197,8 @@ export class PayoutCommands {
       refundDeduction: payout.refundDeduction,
       platformFee: payout.platformFee,
       gatewayFee: payout.gatewayFee,
+      platformFeeRateBps: payout.platformFeeRateBps,
+      gatewayFeeRateBps: payout.gatewayFeeRateBps,
       netPayout: payout.netPayout,
     };
     if (!sameAmounts(state.amounts, stored))
@@ -236,10 +245,10 @@ export class PayoutCommands {
 
   releasePayout(payoutId: string, reason: string, adminUserId: string) {
     return this.uow.run(async (tx) => {
-      const payout = await lockPayout(tx, payoutId);
+      const { payout, event } = await lockPayout(tx, payoutId);
       if (payout.status !== PayoutStatus.HOLD)
         throw payoutErrors.onlyHeldReleasable();
-      const state = await settlementState(tx, payout.eventId);
+      const state = await settlementState(tx, event);
       if (!state.verified) throw payoutErrors.cleanReconciliationRequired();
       const updated = await tx.updatePayout(
         payoutId,
@@ -276,7 +285,7 @@ export class PayoutCommands {
     userAgent?: string,
   ): Promise<Payout> {
     return this.uow.run(async (tx) => {
-      const payout = await lockPayout(tx, payoutId);
+      const { payout } = await lockPayout(tx, payoutId);
       if (payout.status === PayoutStatus.PAID_OUT)
         throw payoutErrors.cannotHoldPaid();
       const updated = await tx.updatePayout(
@@ -300,7 +309,7 @@ export class PayoutCommands {
 
   private enqueueApproval(intent: ApprovalIntent) {
     return this.uow.run(async (tx) => {
-      const payout = await lockPayout(tx, intent.payoutId);
+      const { payout } = await lockPayout(tx, intent.payoutId);
       if (
         payout.status !== PayoutStatus.PENDING ||
         payout.updatedAt.toISOString() !== intent.payoutVersion

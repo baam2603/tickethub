@@ -37,6 +37,8 @@ const columns = (amounts: PayoutAmounts) => ({
   totalRevenue: String(amounts.grossRevenue),
   platformFee: String(amounts.platformFee),
   gatewayFee: String(amounts.gatewayFee),
+  platformFeeRateBps: amounts.platformFeeRateBps,
+  gatewayFeeRateBps: amounts.gatewayFeeRateBps,
   refundDeduction: String(amounts.refundDeduction),
   netPayout: String(amounts.netPayout),
 });
@@ -58,6 +60,8 @@ class DrizzleSettlementTransaction implements SettlementTransaction {
         title: events.title,
         status: events.status,
         endTime: events.endTime,
+        platformFeeRateBps: events.platformFeeRateBps,
+        gatewayFeeRateBps: events.gatewayFeeRateBps,
       })
       .from(events)
       .where(eq(events.id, eventId))

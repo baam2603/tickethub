@@ -52,6 +52,20 @@ export const payoutErrors = {
       "CANNOT_HOLD_PAID_OUT",
       "Không thể tạm giữ lệnh chi trả đã hoàn tất",
     ),
+  organizerNotFound: () =>
+    new PayoutDomainError(
+      "NOT_FOUND",
+      "ORGANIZER_NOT_FOUND",
+      "Không tìm thấy hồ sơ ban tổ chức",
+      true,
+    ),
+  cannotChangeFeeRatesAfterPaidOut: () =>
+    new PayoutDomainError(
+      "CONFLICT",
+      "PAYOUT_ALREADY_PAID_OUT",
+      "Không thể thay đổi biểu phí cho sự kiện đã hoàn tất chi trả",
+      true,
+    ),
   organizerProfileRequired: () =>
     new PayoutDomainError(
       "FORBIDDEN",

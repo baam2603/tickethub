@@ -9,6 +9,7 @@ import {
   StaffSchema,
   AssignmentSchema,
   ExportJobSchema,
+  OrganizerPayoutPageSchema,
   CreateStaffSchema,
   salesGroups,
   pageSchema,
@@ -216,4 +217,47 @@ test("kỳ chọn nhanh tính theo ngày Việt Nam", () => {
   assert.equal(validatePeriod({ from: "", to: "" }), null);
   assert.deepEqual(periodInput({ from: "", to: "" }), {});
   assert.ok(validatePeriod({ from: "2026-11-01", to: "" }));
+});
+test("báo cáo nhận analytics.feeEstimate và danh sách quyết toán Ban tổ chức", () => {
+  const withEstimate = ReportSchema.parse({
+    ...raw,
+    analytics: {
+      cancellationPercentage: 100,
+      feeEstimate: {
+        status: "ESTIMATED",
+        platformFeeRateBps: 350,
+        gatewayFeeRateBps: 150,
+        platformFee: "0",
+        gatewayFee: "0",
+        netPayout: "0",
+        payoutStatus: "NOT_GENERATED",
+      },
+    },
+  });
+  assert.equal(withEstimate.analytics?.feeEstimate?.platformFeeRateBps, 350);
+  assert.equal(withEstimate.analytics?.feeEstimate?.gatewayFeeRateBps, 150);
+
+  const payoutPage = OrganizerPayoutPageSchema.parse({
+    items: [
+      {
+        id,
+        eventId: id,
+        eventTitle: "Dem Nhac Mua Dong",
+        totalRevenue: 1000000,
+        platformFee: 35000,
+        gatewayFee: 15000,
+        platformFeeRateBps: 350,
+        gatewayFeeRateBps: 150,
+        refundDeduction: 0,
+        netPayout: 950000,
+        status: "PAID_OUT",
+        holdReason: null,
+        paidOutAt: time,
+        createdAt: time,
+      },
+    ],
+    meta: { total: 1, page: 1, limit: 50, totalPages: 1 },
+  });
+  assert.equal(payoutPage.items[0]?.netPayout, 950000);
+  assert.equal(payoutPage.items[0]?.platformFeeRateBps, 350);
 });

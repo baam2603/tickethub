@@ -33,3 +33,4 @@ export * from "./reconciliation-reports";
 export * from "./event-favorites";
 
 export * from "./event-promotions";
+export * from "./platform-fee-settings";

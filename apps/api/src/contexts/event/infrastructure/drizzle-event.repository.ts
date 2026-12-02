@@ -1,5 +1,7 @@
 import { and, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import {
+  DEFAULT_GATEWAY_FEE_RATE_BPS,
+  DEFAULT_PLATFORM_FEE_RATE_BPS,
   EventStatus,
   OutboxStatus,
   SeatStatus,
@@ -10,6 +12,7 @@ import {
   events,
   organizerProfiles,
   outbox,
+  platformFeeSettings,
   seats,
   ticketTypes,
   tickets,
@@ -108,6 +111,34 @@ export class DrizzleEventRepository implements EventRepository {
 
   createWithTicketTypes(organizerId: string, dto: CreateEventRequest) {
     return db.transaction(async (tx) => {
+      const [org] = await tx
+        .select({
+          customPlatformFeeRateBps: organizerProfiles.customPlatformFeeRateBps,
+          customGatewayFeeRateBps: organizerProfiles.customGatewayFeeRateBps,
+        })
+        .from(organizerProfiles)
+        .where(eq(organizerProfiles.id, organizerId))
+        .limit(1);
+      const [settings] = await tx
+        .select({
+          defaultPlatformFeeRateBps:
+            platformFeeSettings.defaultPlatformFeeRateBps,
+          defaultGatewayFeeRateBps:
+            platformFeeSettings.defaultGatewayFeeRateBps,
+        })
+        .from(platformFeeSettings)
+        .where(eq(platformFeeSettings.id, "default"))
+        .limit(1);
+
+      const platformFeeRateBps =
+        org?.customPlatformFeeRateBps ??
+        settings?.defaultPlatformFeeRateBps ??
+        DEFAULT_PLATFORM_FEE_RATE_BPS;
+      const gatewayFeeRateBps =
+        org?.customGatewayFeeRateBps ??
+        settings?.defaultGatewayFeeRateBps ??
+        DEFAULT_GATEWAY_FEE_RATE_BPS;
+
       const [newEvent] = await tx
         .insert(events)
         .values({
@@ -129,6 +160,8 @@ export class DrizzleEventRepository implements EventRepository {
           status: EventStatus.DRAFT,
           refundPolicyType: dto.refundPolicyType,
           refundPolicyRules: dto.refundPolicyRules,
+          platformFeeRateBps,
+          gatewayFeeRateBps,
           version: 1,
         })
         .returning();

@@ -3,7 +3,11 @@ import { db } from "../../../database/db";
 import { gateCheckinLogs } from "../../../database/schema";
 import type { ReportReader } from "../domain/operations.ports";
 import type { Page, ReportPeriod } from "../domain/operations.schemas";
-import type { PayoutFees } from "../domain/report.models";
+import type {
+  EventFeeRatesSnapshot,
+  LatestPayoutSnapshot,
+  PayoutFees,
+} from "../domain/report.models";
 import { readCheckinSummary } from "./checkin-summary";
 
 export async function refreshReportViews() {
@@ -84,10 +88,41 @@ async function readSnapshot(
           LIMIT 2
         `)
           : [];
+      const [eventFeeRow] =
+        summary && !isFiltered
+          ? await tx.execute<EventFeeRatesSnapshot & Record<string, unknown>>(
+              sql`
+          SELECT platform_fee_rate_bps::int AS "platformFeeRateBps",
+            gateway_fee_rate_bps::int AS "gatewayFeeRateBps"
+          FROM events
+          WHERE id = ${eventId} AND organizer_id = ${organizerId}
+          LIMIT 1
+        `,
+            )
+          : [];
+      const [latestPayoutRow] =
+        summary && !isFiltered
+          ? await tx.execute<LatestPayoutSnapshot & Record<string, unknown>>(
+              sql`
+          SELECT status,
+            platform_fee::text AS "platformFee",
+            gateway_fee::text AS "gatewayFee",
+            net_payout::text AS "netPayout",
+            platform_fee_rate_bps::int AS "platformFeeRateBps",
+            gateway_fee_rate_bps::int AS "gatewayFeeRateBps"
+          FROM payouts
+          WHERE event_id = ${eventId} AND organizer_id = ${organizerId}
+          ORDER BY updated_at DESC
+          LIMIT 1
+        `,
+            )
+          : [];
       return {
         summary: summary ?? null,
         sales: Array.from(sales),
         payouts: Array.from(payouts),
+        eventFeeRates: eventFeeRow ?? null,
+        latestPayout: latestPayoutRow ?? null,
       };
     },
     { isolationLevel: "repeatable read" },

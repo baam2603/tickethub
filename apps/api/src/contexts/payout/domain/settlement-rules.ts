@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { EventStatus, OrderStatus, PayoutStatus } from "@tickethub/shared";
-import { calculatePayout } from "./payout-calculator";
+import {
+  calculatePayoutFromBps,
+  DEFAULT_FEE_RATES_BPS,
+  type FeeRatesBps,
+} from "./payout-calculator";
 import { payoutErrors } from "./payout.errors";
 import type { PayoutAmounts } from "./payout.models";
 import type { ReconciliationLedger } from "./reconciliation-model";
@@ -37,7 +41,10 @@ const REFUNDED_WITHOUT_SALE: string[] = [
  * `paidAt`) không phải doanh thu: tiền thu, tiền hoàn và phí cổng của đơn đó
  * không tính cho Ban tổ chức.
  */
-export function settlementAmounts(ledger: ReconciliationLedger): PayoutAmounts {
+export function settlementAmounts(
+  ledger: ReconciliationLedger,
+  feeRates: FeeRatesBps = DEFAULT_FEE_RATES_BPS,
+): PayoutAmounts {
   const neverSold = new Set(
     ledger.eventOrders
       .filter(
@@ -53,9 +60,11 @@ export function settlementAmounts(ledger: ReconciliationLedger): PayoutAmounts {
     rows
       .filter((row) => row.status === status && !neverSold.has(row.orderId))
       .reduce((sum, row) => sum + Number(row.amount), 0);
-  const result = calculatePayout(
+  const result = calculatePayoutFromBps(
     total(ledger.payments, "SUCCESS"),
     total(ledger.eventRefunds, "COMPLETED"),
+    feeRates.platformFeeRateBps,
+    feeRates.gatewayFeeRateBps,
   );
   // Các cột payout có kiểu NUMERIC(14,2).
   if (
@@ -69,6 +78,8 @@ export function settlementAmounts(ledger: ReconciliationLedger): PayoutAmounts {
     refundDeduction: result.refundDeduction,
     platformFee: result.platformFee,
     gatewayFee: result.gatewayFee,
+    platformFeeRateBps: result.platformFeeRateBps,
+    gatewayFeeRateBps: result.gatewayFeeRateBps,
     netPayout: result.netPayout,
   };
 }

@@ -1,3 +1,4 @@
+import type { FeeEstimateDto } from "@tickethub/shared";
 import { operationsErrors } from "./operations.errors";
 import type { ReportPeriod } from "./operations.schemas";
 import type { ExportJob, ReportRow, ReportSnapshot } from "./report.models";
@@ -16,7 +17,60 @@ export function reportCacheKey(
   eventId: string,
   period: ReportPeriod,
 ): string {
-  return `uc09:v3:${organizerId}:${eventId}:${period.fromDate ?? "all"}:${period.toDate ?? "all"}:${period.ticketTypeId ?? "all"}:${period.voucherCode ?? "all"}`;
+  return `uc09:v4:${organizerId}:${eventId}:${period.fromDate ?? "all"}:${period.toDate ?? "all"}:${period.ticketTypeId ?? "all"}:${period.voucherCode ?? "all"}`;
+}
+
+function buildFeeEstimate(
+  snapshot: ReportSnapshot,
+  period: ReportPeriod,
+): FeeEstimateDto | null {
+  const isFiltered = Boolean(
+    period.fromDate || period.ticketTypeId || period.voucherCode,
+  );
+  const { summary, payouts, eventFeeRates, latestPayout } = snapshot;
+  if (isFiltered || !summary || !eventFeeRates) return null;
+
+  if (payouts.length === 1) {
+    const paid = payouts[0]!;
+    return {
+      status: "FINALIZED",
+      platformFeeRateBps:
+        latestPayout?.platformFeeRateBps ?? eventFeeRates.platformFeeRateBps,
+      gatewayFeeRateBps:
+        latestPayout?.gatewayFeeRateBps ?? eventFeeRates.gatewayFeeRateBps,
+      platformFee: paid.platformFee,
+      gatewayFee: paid.gatewayFee,
+      netPayout: paid.netPayout,
+      payoutStatus: "PAID_OUT",
+    };
+  }
+
+  const paidRevenue = Math.max(
+    0,
+    Math.round(Number(summary.paid_revenue ?? 0)),
+  );
+  const refundedAmount = Math.max(
+    0,
+    Math.round(Number(summary.total_refunded_amount ?? 0)),
+  );
+  const retainedRevenue = Math.max(0, paidRevenue - refundedAmount);
+  const platformFee = Math.round(
+    (retainedRevenue * eventFeeRates.platformFeeRateBps) / 10_000,
+  );
+  const gatewayFee = Math.round(
+    (paidRevenue * eventFeeRates.gatewayFeeRateBps) / 10_000,
+  );
+  const netPayout = Math.max(0, retainedRevenue - platformFee - gatewayFee);
+
+  return {
+    status: "ESTIMATED",
+    platformFeeRateBps: eventFeeRates.platformFeeRateBps,
+    gatewayFeeRateBps: eventFeeRates.gatewayFeeRateBps,
+    platformFee: platformFee.toFixed(2),
+    gatewayFee: gatewayFee.toFixed(2),
+    netPayout: netPayout.toFixed(2),
+    payoutStatus: latestPayout?.status ?? "NONE",
+  };
 }
 
 /** Phí chỉ được công bố khi sự kiện có đúng một lệnh quyết toán đã chi. */
@@ -36,6 +90,7 @@ export function buildReport(
           gatewayFee: null,
           netPayout: null,
         };
+  const feeEstimate = buildFeeEstimate(snapshot, period);
   const sold = Number(summary?.total_sold_tickets);
   const cancelled = Number(summary?.total_cancelled_tickets);
   return {
@@ -48,6 +103,7 @@ export function buildReport(
               ? 0
               : Math.round((cancelled * 10000) / (sold + cancelled)) / 100,
           fees,
+          feeEstimate,
         }
       : null,
     period: {

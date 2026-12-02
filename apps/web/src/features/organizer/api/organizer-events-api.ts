@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { EventStatus, type CreateEventRequest } from "@tickethub/shared";
+import {
+  EffectiveFeeRatesSchema,
+  EventStatus,
+  type CreateEventRequest,
+  type EffectiveFeeRatesDto,
+} from "@tickethub/shared";
 import { apiClient } from "@/shared/api/client";
 import type { OrganizerEventItem } from "../domain/organizer.types";
 
@@ -73,6 +78,17 @@ export async function fetchOrganizerEvents(
       rejectionReason: ev.rejectionReason ?? undefined,
     };
   });
+}
+
+/** Tai muc phi hieu luc cua Ban to chuc tu GET /api/v1/organizer/fee-rates. */
+export async function fetchOrganizerEffectiveFeeRates(
+  signal?: AbortSignal,
+): Promise<EffectiveFeeRatesDto> {
+  const data = await apiClient<unknown>("/organizer/fee-rates", {
+    cache: "no-store",
+    signal,
+  });
+  return EffectiveFeeRatesSchema.parse(data);
 }
 
 /** Tao su kien moi o trang thai DRAFT (POST /api/v1/organizer/events). */

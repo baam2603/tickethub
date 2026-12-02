@@ -9,8 +9,9 @@ import { SiteHeader } from "@/shared/ui/site-header";
 export function OrganizerHeader() {
   const pathname = usePathname();
   const isOperations =
-    /^\/organizer\/(dashboard|staff|gate-monitor)(?:\/|$)/.test(pathname) ||
-    /^\/organizer\/events\/[^/]+\/stats$/.test(pathname);
+    /^\/organizer\/(dashboard|payouts|staff|gate-monitor)(?:\/|$)/.test(
+      pathname,
+    ) || /^\/organizer\/events\/[^/]+\/stats$/.test(pathname);
   const links = [
     {
       href: "/organizer/events",

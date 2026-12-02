@@ -38,7 +38,19 @@ export function pageSchema<T extends z.ZodType>(item: T) {
 export const OperationEventSchema = z.object({
   id: z.uuid(),
   title: z.string(),
+  city: z.string().nullable().optional(),
+  startTime: z.string().nullable().optional(),
+  status: z.string().nullable().optional(),
+  ticketTypes: z
+    .array(
+      z.object({
+        soldCount: z.number().optional().default(0),
+        capacity: z.number().optional().default(0),
+      }),
+    )
+    .optional(),
 });
+export type OperationEvent = z.infer<typeof OperationEventSchema>;
 export const StaffSchema = z.object({
   id: z.uuid(),
   fullName: z.string(),
@@ -96,6 +108,15 @@ export const ReportSaleSchema = z.object({
   total_checked_in_tickets: count,
   paid_revenue: numeric,
 });
+export const ReportFeeEstimateSchema = z.object({
+  status: z.enum(["ESTIMATED", "FINALIZED"]),
+  platformFeeRateBps: z.number().int().nonnegative(),
+  gatewayFeeRateBps: z.number().int().nonnegative(),
+  platformFee: numeric,
+  gatewayFee: numeric,
+  netPayout: numeric,
+  payoutStatus: z.string(),
+});
 export const ReportSchema = z.object({
   summary: ReportSummarySchema.nullable(),
   sales: z.array(ReportSaleSchema),
@@ -103,6 +124,7 @@ export const ReportSchema = z.object({
   analytics: z
     .object({
       cancellationPercentage: numeric,
+      feeEstimate: ReportFeeEstimateSchema.nullable().optional(),
     })
     .nullable(),
   period: z.object({
@@ -115,6 +137,32 @@ export const ReportSchema = z.object({
     ticketBasis: z.literal("PAYMENT_DATE_CURRENT_STATUS"),
   }),
 });
+export const OrganizerPayoutRowSchema = z.object({
+  id: z.uuid(),
+  eventId: z.uuid(),
+  eventTitle: z.string(),
+  totalRevenue: numeric,
+  platformFee: numeric,
+  gatewayFee: numeric,
+  platformFeeRateBps: z.number().int().nonnegative(),
+  gatewayFeeRateBps: z.number().int().nonnegative(),
+  refundDeduction: numeric,
+  netPayout: numeric,
+  status: z.enum(["PENDING", "HOLD", "PAID_OUT"]),
+  holdReason: z.string().nullable().optional(),
+  paidOutAt: timestamp.nullable().optional(),
+  createdAt: timestamp,
+});
+export const OrganizerPayoutPageSchema = z.object({
+  items: z.array(OrganizerPayoutRowSchema),
+  meta: z.object({
+    total: z.number().int().nonnegative(),
+    page: z.number().int().positive(),
+    limit: z.number().int().positive(),
+    totalPages: z.number().int().nonnegative(),
+  }),
+});
+export type OrganizerPayoutRow = z.infer<typeof OrganizerPayoutRowSchema>;
 export const CheckinSummarySchema = z.object({
   eventId: z.uuid(),
   generatedAt: timestamp,

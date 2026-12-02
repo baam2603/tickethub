@@ -3,6 +3,7 @@ import {
   uuid,
   varchar,
   text,
+  integer,
   numeric,
   timestamp,
   uniqueIndex,
@@ -28,6 +29,8 @@ export const payouts = pgTable(
     }).notNull(),
     platformFee: numeric("platform_fee", { precision: 14, scale: 2 }).notNull(),
     gatewayFee: numeric("gateway_fee", { precision: 14, scale: 2 }).notNull(),
+    platformFeeRateBps: integer("platform_fee_rate_bps").notNull().default(500),
+    gatewayFeeRateBps: integer("gateway_fee_rate_bps").notNull().default(150),
     refundDeduction: numeric("refund_deduction", {
       precision: 14,
       scale: 2,

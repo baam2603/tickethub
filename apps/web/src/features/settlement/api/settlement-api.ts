@@ -1,7 +1,17 @@
-import type { AdminTransactionPage } from "@tickethub/shared";
+import { z } from "zod";
+import type {
+  AdminTransactionPage,
+  UpdateEventFeeOverrideDto,
+  UpdateOrganizerFeeOverrideDto,
+  UpdatePlatformFeeSettingsDto,
+} from "@tickethub/shared";
 import { apiClient } from "@/shared/api/client";
 import type {
+  EventFeeOverrideRow,
+  FeeSettingsOverview,
+  OrganizerFeeOverrideRow,
   PayoutRow,
+  PlatformFeeSettingsView,
   ReconciliationReport,
   SettlementPage,
 } from "../domain/settlement.types";
@@ -35,7 +45,7 @@ export function updatePayout(
   action: "approve" | "hold" | "recalculate",
   reason: string,
 ) {
-  return apiClient<unknown>(`/admin/payouts/${id}/${action}`, {
+  return apiClient<unknown>(`/admin/payouts/${z.uuid().parse(id)}/${action}`, {
     method: "POST",
     body: JSON.stringify(action === "hold" ? { reason } : {}),
   });
@@ -49,4 +59,44 @@ export function getAdminTransactions(
     cache: "no-store",
     signal,
   });
+}
+
+export function getAdminFeeSettings(signal?: AbortSignal) {
+  return apiClient<FeeSettingsOverview>("/admin/fee-settings", {
+    cache: "no-store",
+    signal,
+  });
+}
+
+export function updatePlatformFeeSettings(dto: UpdatePlatformFeeSettingsDto) {
+  return apiClient<PlatformFeeSettingsView>("/admin/fee-settings", {
+    method: "PATCH",
+    body: JSON.stringify(dto),
+  });
+}
+
+export function updateOrganizerFeeRates(
+  organizerId: string,
+  dto: UpdateOrganizerFeeOverrideDto,
+) {
+  return apiClient<OrganizerFeeOverrideRow>(
+    `/admin/organizers/${z.uuid().parse(organizerId)}/fee-rates`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(dto),
+    },
+  );
+}
+
+export function updateEventFeeRates(
+  eventId: string,
+  dto: UpdateEventFeeOverrideDto,
+) {
+  return apiClient<EventFeeOverrideRow>(
+    `/admin/events/${z.uuid().parse(eventId)}/fee-rates`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(dto),
+    },
+  );
 }

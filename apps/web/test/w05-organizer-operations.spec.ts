@@ -576,21 +576,23 @@ test("PR49 phân trang tài khoản và mobile", async ({ page }) => {
   ).toBeInViewport();
   await captureEvidence(page, "staff-mobile.png");
   await gatePicker.press("Escape");
-  const eventPicker = page.getByRole("combobox", {
-    name: "Sự kiện",
-    exact: true,
-  });
-  await eventPicker.click();
-  const list = page.getByRole("listbox");
+  await page.getByRole("button", { name: /^Đổi sự kiện/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Chọn sự kiện vận hành" });
   await expect(
-    list.getByRole("option", { name: "Sự kiện W05" }),
-  ).toHaveAttribute("aria-selected", "true");
-  await eventPicker.press("ArrowDown");
-  await eventPicker.press("Enter");
-  await expect(eventPicker).toHaveText("Sự kiện thứ hai");
-  await eventPicker.click();
-  await list.getByRole("option", { name: "Sự kiện W05" }).click();
-  await expect(eventPicker).toHaveText("Sự kiện W05");
+    dialog.getByRole("button", { name: /Sự kiện W05/ }),
+  ).toHaveAttribute("aria-current", "true");
+  await dialog.getByRole("button", { name: /Sự kiện thứ hai/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Sự kiện thứ hai" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Đổi sự kiện/ }).click();
+  await page
+    .getByRole("dialog", { name: "Chọn sự kiện vận hành" })
+    .getByRole("button", { name: /Sự kiện W05/ })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Sự kiện W05" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Trang sau", exact: true }).click();
 
   await page.getByLabel("Tìm trên trang nhân viên hiện tại").fill("không có");
@@ -709,16 +711,23 @@ test("PR49 tải tệp refresh token một lần khi 401", async ({ page }) => {
 test("giữ sự kiện đã chọn khi chuyển tab và tải lại", async ({ page }) => {
   await staffFixture(page);
   await page.goto(`/organizer/events/${eventId}/stats`);
-  await choose(page, "Sự kiện", "Sự kiện thứ hai");
-  const picker = page.getByRole("combobox", { name: "Sự kiện", exact: true });
+  await page.getByRole("button", { name: /^Đổi sự kiện/ }).click();
+  await page
+    .getByRole("dialog", { name: "Chọn sự kiện vận hành" })
+    .getByRole("button", { name: /Sự kiện thứ hai/ })
+    .click();
   await page.reload();
-  await expect(picker).toHaveText("Sự kiện thứ hai");
+  await expect(
+    page.getByRole("heading", { name: "Sự kiện thứ hai" }),
+  ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Vận hành sự kiện" })
     .getByRole("link", { name: "Nhân viên", exact: true })
     .click();
   await expect(page).toHaveURL(`/organizer/staff?eventId=${secondId}`);
-  await expect(picker).toHaveText("Sự kiện thứ hai");
+  await expect(
+    page.getByRole("heading", { name: "Sự kiện thứ hai" }),
+  ).toBeVisible();
 });
 test("doanh thu: hai số chính, ngày kiểu Việt Nam, một nút chính", async ({
   page,
@@ -1235,7 +1244,8 @@ for (const width of [320, 390, 1280]) {
       0,
     );
     await expect(
-      page.getByRole("heading", { level: 1, name: "Vận hành" }),
+      page.getByRole("navigation", { name: "Vận hành sự kiện" }),
     ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 }

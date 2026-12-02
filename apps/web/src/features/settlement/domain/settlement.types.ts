@@ -40,8 +40,47 @@ export interface PayoutRow {
   refundDeduction: number;
   platformFee: number;
   gatewayFee: number;
+  platformFeeRateBps?: number;
+  gatewayFeeRateBps?: number;
   netPayout: number;
   status: PayoutStatus;
   holdReason: string | null;
   paidOutAt: string | null;
+}
+
+export interface PlatformFeeSettingsView {
+  id: string;
+  defaultPlatformFeeRateBps: number;
+  defaultGatewayFeeRateBps: number;
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+export interface OrganizerFeeOverrideRow {
+  organizerId: string;
+  organizationName: string;
+  email: string;
+  status: string;
+  customPlatformFeeRateBps: number | null;
+  customGatewayFeeRateBps: number | null;
+  effectivePlatformFeeRateBps: number;
+  effectiveGatewayFeeRateBps: number;
+  updatedAt: string;
+}
+
+export interface EventFeeOverrideRow {
+  eventId: string;
+  title: string;
+  organizationName: string;
+  status: string;
+  platformFeeRateBps: number;
+  gatewayFeeRateBps: number;
+  payoutStatus: string | null;
+  updatedAt: string;
+}
+
+export interface FeeSettingsOverview {
+  settings: PlatformFeeSettingsView;
+  organizers: OrganizerFeeOverrideRow[];
+  events: EventFeeOverrideRow[];
 }

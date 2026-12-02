@@ -8,6 +8,7 @@ import {
   PayoutFilterQuerySchema,
   type PayoutStatus,
 } from "@tickethub/shared";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import {
@@ -18,7 +19,11 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import { PageNavigation } from "@/shared/ui/page-navigation";
-import { formatDateTimeVi, formatVndCurrency } from "@/shared/lib/format-vi";
+import {
+  formatBpsPercent,
+  formatDateTimeVi,
+  formatVndCurrency,
+} from "@/shared/lib/format-vi";
 import {
   generatePayout,
   getPayouts,
@@ -33,6 +38,11 @@ const statusLabels: Record<PayoutStatus, string> = {
   PENDING: "Chờ phê duyệt",
   HOLD: "Đang tạm giữ",
   PAID_OUT: "Đã chi trả",
+};
+const statusVariants: Record<PayoutStatus, "warning" | "success"> = {
+  PENDING: "warning",
+  HOLD: "warning",
+  PAID_OUT: "success",
 };
 const actions: Record<PayoutAction, string> = {
   approve: "Phê duyệt chi trả",
@@ -92,174 +102,242 @@ export function PayoutView() {
   const busy = generate.isPending || update.isPending;
 
   return (
-    <div className="space-y-5">
-      <h2 className="text-lg font-semibold">Lệnh chi trả ban tổ chức</h2>
-      <form
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const result = PayoutFilterQuerySchema.safeParse({
-            eventId: eventInput.trim() || undefined,
-            organizerId: organizerInput.trim() || undefined,
-          });
-          if (!result.success) {
-            setFilterError(
-              "Mã sự kiện và mã hồ sơ ban tổ chức phải là UUID hợp lệ.",
-            );
-            return;
-          }
-          const { eventId, organizerId } = result.data;
-          setFilters({ eventId, organizerId });
-          setFilterError("");
-          setPage(1);
-        }}
-      >
-        <label className="grid gap-1.5 text-sm">
-          Trạng thái chi trả
-          <select
-            value={status}
-            className="h-9 rounded-md border bg-background px-2"
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">Tất cả</option>
-            {(Object.keys(statusLabels) as PayoutStatus[]).map((value) => (
-              <option key={value} value={value}>
-                {statusLabels[value]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1.5 text-sm">
-          Mã sự kiện (UUID)
-          <Input
-            value={eventInput}
-            onChange={(event) => setEventInput(event.target.value)}
-          />
-        </label>
-        <label className="grid gap-1.5 text-sm">
-          Mã hồ sơ ban tổ chức (UUID)
-          <Input
-            value={organizerInput}
-            onChange={(event) => setOrganizerInput(event.target.value)}
-          />
-        </label>
-        <Button variant="outline">Áp dụng</Button>
-        {(filters.eventId || filters.organizerId) && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setEventInput("");
-              setOrganizerInput("");
-              setFilters({});
-              setPage(1);
-              setFilterError("");
-            }}
-          >
-            Xóa bộ lọc
+    <div className="space-y-6">
+      <section className="space-y-4 rounded-3xl bg-background p-6 shadow-sheet">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[17px] font-semibold tracking-tight">
+            Lệnh chi trả ban tổ chức
+          </h2>
+        </div>
+
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const result = PayoutFilterQuerySchema.safeParse({
+              eventId: eventInput.trim() || undefined,
+              organizerId: organizerInput.trim() || undefined,
+            });
+            if (!result.success) {
+              setFilterError(
+                "Mã sự kiện và mã hồ sơ ban tổ chức phải là UUID hợp lệ.",
+              );
+              return;
+            }
+            const { eventId, organizerId } = result.data;
+            setFilters({ eventId, organizerId });
+            setFilterError("");
+            setPage(1);
+          }}
+        >
+          <label className="grid gap-1.5 text-[13px] font-semibold">
+            Trạng thái chi trả
+            <select
+              value={status}
+              className="h-12 rounded-full border border-transparent bg-field px-5 text-[15px] font-normal text-foreground outline-none focus-visible:border-primary"
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Tất cả</option>
+              {(Object.keys(statusLabels) as PayoutStatus[]).map((value) => (
+                <option key={value} value={value}>
+                  {statusLabels[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid min-w-56 flex-1 gap-1.5 text-[13px] font-semibold">
+            Mã sự kiện (UUID)
+            <Input
+              value={eventInput}
+              onChange={(event) => setEventInput(event.target.value)}
+            />
+          </label>
+          <label className="grid min-w-56 flex-1 gap-1.5 text-[13px] font-semibold">
+            Mã hồ sơ ban tổ chức (UUID)
+            <Input
+              value={organizerInput}
+              onChange={(event) => setOrganizerInput(event.target.value)}
+            />
+          </label>
+          <Button type="submit" variant="secondary">
+            Áp dụng
           </Button>
+          {(filters.eventId || filters.organizerId) && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setEventInput("");
+                setOrganizerInput("");
+                setFilters({});
+                setPage(1);
+                setFilterError("");
+              }}
+            >
+              Xóa bộ lọc
+            </Button>
+          )}
+        </form>
+        {filterError && (
+          <p
+            className="text-[13px] font-semibold text-destructive"
+            role="alert"
+          >
+            {filterError}
+          </p>
         )}
-      </form>
-      {filterError && (
-        <p className="text-destructive" role="alert">
-          {filterError}
-        </p>
+
+        <form
+          className="flex flex-wrap items-end gap-3 border-t border-border pt-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (busy) return;
+            generate.reset();
+            const result = GeneratePayoutSchema.safeParse({
+              eventId: eventToGenerate.trim(),
+            });
+            if (!result.success) {
+              setGenerateError(result.error.issues[0].message);
+              return;
+            }
+            setGenerateError("");
+            generate.mutate(result.data.eventId);
+          }}
+        >
+          <label className="grid min-w-64 flex-1 gap-1.5 text-[13px] font-semibold">
+            Mã sự kiện cần quyết toán
+            <Input
+              value={eventToGenerate}
+              required
+              onChange={(event) => {
+                setEventToGenerate(event.target.value);
+                setGenerateError("");
+              }}
+            />
+          </label>
+          <Button type="submit" disabled={busy}>
+            {generate.isPending ? "Đang tính..." : "Tạo lệnh quyết toán"}
+          </Button>
+        </form>
+        {(generateError || generate.isError) && (
+          <p
+            role="alert"
+            className="text-[13px] font-semibold text-destructive"
+          >
+            {generateError || generate.error?.message}
+          </p>
+        )}
+        {generate.isSuccess && (
+          <p
+            role="status"
+            className="rounded-2xl bg-success-soft px-4 py-3 text-[15px] font-semibold text-success"
+          >
+            Đã cập nhật lệnh quyết toán.
+          </p>
+        )}
+        {update.isSuccess && (
+          <p
+            role="status"
+            className="rounded-2xl bg-success-soft px-4 py-3 text-[15px] font-semibold text-success"
+          >
+            Đã cập nhật lệnh chi trả.
+          </p>
+        )}
+      </section>
+
+      {payouts.isPending && (
+        <div className="rounded-3xl bg-background p-6 shadow-sheet">
+          <p role="status" className="text-[15px] text-muted-foreground">
+            Đang tải lệnh chi trả...
+          </p>
+        </div>
       )}
-      <form
-        className="flex flex-wrap items-end gap-3 rounded-md border bg-background p-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (busy) return;
-          generate.reset();
-          const result = GeneratePayoutSchema.safeParse({
-            eventId: eventToGenerate.trim(),
-          });
-          if (!result.success) {
-            setGenerateError(result.error.issues[0].message);
-            return;
-          }
-          setGenerateError("");
-          generate.mutate(result.data.eventId);
-        }}
-      >
-        <label className="grid gap-1.5 text-sm">
-          Mã sự kiện cần quyết toán
-          <Input
-            value={eventToGenerate}
-            required
-            onChange={(event) => {
-              setEventToGenerate(event.target.value);
-              setGenerateError("");
-            }}
-          />
-        </label>
-        <Button disabled={busy}>
-          {generate.isPending ? "Đang tính..." : "Tạo lệnh quyết toán"}
-        </Button>
-      </form>
-      {(generateError || generate.isError) && (
-        <p role="alert" className="text-destructive">
-          {generateError || generate.error?.message}
-        </p>
-      )}
-      {generate.isSuccess && <p role="status">Đã cập nhật lệnh quyết toán.</p>}
-      {update.isSuccess && <p role="status">Đã cập nhật lệnh chi trả.</p>}
-      {payouts.isPending && <p role="status">Đang tải lệnh chi trả...</p>}
       {payouts.isError && (
-        <p role="alert" className="text-destructive">
-          {payouts.error.message}
-        </p>
+        <div
+          role="alert"
+          className="rounded-3xl bg-background p-6 shadow-sheet"
+        >
+          <p className="text-[15px] font-semibold text-destructive">
+            {payouts.error.message}
+          </p>
+        </div>
       )}
       {payouts.data && (
         <>
           {payouts.data.items.length === 0 && (
-            <p>Không có lệnh chi trả phù hợp.</p>
+            <div className="rounded-3xl bg-background p-6 shadow-sheet">
+              <p className="text-[15px] text-muted-foreground">
+                Không có lệnh chi trả phù hợp.
+              </p>
+            </div>
           )}
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {payouts.data.items.map((row) => (
               <li
                 key={row.id}
-                className="space-y-3 rounded-md border bg-background p-4"
+                className="space-y-4 rounded-3xl bg-background p-6 shadow-sheet"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-semibold">{row.eventTitle}</h3>
-                    <p className="text-sm text-muted-foreground">
+                  <div className="space-y-1">
+                    <h3 className="text-[17px] font-semibold text-foreground">
+                      {row.eventTitle}
+                    </h3>
+                    <p className="text-[13px] text-muted-foreground">
                       {row.organizationName}
                     </p>
                   </div>
-                  <span className="rounded bg-muted px-2 py-1 text-xs font-semibold">
+                  <Badge variant={statusVariants[row.status]}>
                     {statusLabels[row.status]}
-                  </span>
+                  </Badge>
                 </div>
-                <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 xl:grid-cols-5">
+                <dl className="grid grid-cols-2 gap-3 text-[15px] sm:grid-cols-3 xl:grid-cols-5">
                   {(
                     [
-                      ["Doanh thu", row.totalRevenue],
-                      ["Hoàn vé", row.refundDeduction],
-                      ["Phí nền tảng", row.platformFee],
-                      ["Phí VNPay", row.gatewayFee],
-                      ["Thực chi", row.netPayout],
+                      ["Doanh thu", row.totalRevenue, false],
+                      ["Hoàn vé", row.refundDeduction, false],
+                      [
+                        row.platformFeeRateBps != null
+                          ? `Phí nền tảng (${formatBpsPercent(row.platformFeeRateBps)})`
+                          : "Phí nền tảng",
+                        row.platformFee,
+                        false,
+                      ],
+                      [
+                        row.gatewayFeeRateBps != null
+                          ? `Phí VNPay (${formatBpsPercent(row.gatewayFeeRateBps)})`
+                          : "Phí VNPay",
+                        row.gatewayFee,
+                        false,
+                      ],
+                      ["Thực chi", row.netPayout, true],
                     ] as const
-                  ).map(([label, amount]) => (
-                    <div key={label}>
-                      <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd className="font-medium tabular-nums">
+                  ).map(([label, amount, highlight]) => (
+                    <div key={label} className="rounded-2xl bg-muted p-3">
+                      <dt className="text-[13px] text-muted-foreground">
+                        {label}
+                      </dt>
+                      <dd
+                        className={
+                          highlight
+                            ? "mt-1 font-semibold text-success tabular-nums"
+                            : "mt-1 font-semibold text-foreground tabular-nums"
+                        }
+                      >
                         {formatVndCurrency(amount)}
                       </dd>
                     </div>
                   ))}
                 </dl>
                 {row.holdReason && (
-                  <p className="break-words text-sm">
+                  <p className="break-words text-[13px] font-semibold text-warning">
                     Lý do tạm giữ: {row.holdReason}
                   </p>
                 )}
                 {row.paidOutAt && (
-                  <p className="text-sm">
+                  <p className="text-[13px] text-muted-foreground">
                     Thời điểm xác nhận: {formatDateTimeVi(row.paidOutAt)}
                   </p>
                 )}
@@ -269,7 +347,7 @@ export function PayoutView() {
                       <Button
                         key={action}
                         type="button"
-                        variant={action === "approve" ? "default" : "outline"}
+                        variant={action === "approve" ? "default" : "secondary"}
                         disabled={busy || payouts.isFetching}
                         onClick={() => {
                           update.reset();
@@ -353,33 +431,39 @@ function PayoutConfirmation({
           }}
         >
           {holding && (
-            <label className="grid gap-1.5">
+            <label className="grid gap-1.5 text-[13px] font-semibold">
               Lý do tạm giữ
               <textarea
                 required
                 maxLength={500}
                 rows={3}
                 value={reason}
-                className="rounded-md border bg-background p-2"
+                className="rounded-2xl border border-transparent bg-field p-4 text-[15px] font-normal text-foreground outline-none focus-visible:border-primary"
                 onChange={(event) => setReason(event.target.value)}
               />
             </label>
           )}
           {error && (
-            <p role="alert" className="text-destructive">
+            <p
+              role="alert"
+              className="text-[13px] font-semibold text-destructive"
+            >
               {error}
             </p>
           )}
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={busy}
               onClick={onClose}
             >
               Hủy
             </Button>
-            <Button disabled={busy || (holding && !reason.trim())}>
+            <Button
+              type="submit"
+              disabled={busy || (holding && !reason.trim())}
+            >
               {busy ? "Đang xử lý..." : "Xác nhận"}
             </Button>
           </DialogFooter>

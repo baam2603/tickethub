@@ -26,6 +26,8 @@ export interface SettlementEvent {
   title: string;
   status: string;
   endTime: Date;
+  platformFeeRateBps: number;
+  gatewayFeeRateBps: number;
 }
 
 export interface ReconciliationRecord {
@@ -39,7 +41,8 @@ export interface AuditEntry {
   actorId?: string;
   actorRole: "ADMIN" | "SYSTEM";
   action: string;
-  targetType: "EVENT" | "PAYOUT";
+  targetType:
+    "EVENT" | "PAYOUT" | "PLATFORM_FEE_SETTINGS" | "ORGANIZER_PROFILE";
   targetId: string;
   changes: Record<string, unknown>;
   ipAddress?: string | undefined;

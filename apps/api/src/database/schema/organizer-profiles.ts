@@ -26,6 +26,8 @@ export const organizerProfiles = pgTable("organizer_profiles", {
     .default(OrganizerStatus.PENDING_VERIFICATION)
     .$type<OrganizerStatus>(),
   rejectionReason: text("rejection_reason"),
+  customPlatformFeeRateBps: integer("custom_platform_fee_rate_bps"),
+  customGatewayFeeRateBps: integer("custom_gateway_fee_rate_bps"),
   verifiedBy: uuid("verified_by").references(() => users.id),
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),

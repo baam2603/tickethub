@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,10 +8,16 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   ChevronLeft,
   ImagePlus,
 } from "lucide-react";
-import { RefundPolicyType } from "@tickethub/shared";
+import {
+  DEFAULT_GATEWAY_FEE_RATE_BPS,
+  DEFAULT_PLATFORM_FEE_RATE_BPS,
+  RefundPolicyType,
+  type EffectiveFeeRatesDto,
+} from "@tickethub/shared";
 import { SeatMap } from "@/features/event";
 import {
   CURATED_LAYOUT_TEMPLATES,
@@ -19,8 +25,13 @@ import {
   VENUE_SVG,
   type VenueMapKey,
 } from "@/features/venue";
-import { formatNumberVi, formatVndCurrency } from "@/shared/lib/format-vi";
+import {
+  formatBpsPercent,
+  formatNumberVi,
+  formatVndCurrency,
+} from "@/shared/lib/format-vi";
 import { cn } from "@/shared/lib/utils";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { CustomSelect } from "@/shared/ui/custom-select";
 import { DateTimePicker } from "@/shared/ui/date-picker";
@@ -28,6 +39,7 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import {
   createOrganizerEvent,
+  fetchOrganizerEffectiveFeeRates,
   submitOrganizerEventForApproval,
   uploadOrganizerEventImage,
 } from "../api/organizer-events-api";
@@ -306,6 +318,24 @@ export function CreateEventWizardPage() {
   >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [feeRates, setFeeRates] = useState<EffectiveFeeRatesDto>({
+    platformFeeRateBps: DEFAULT_PLATFORM_FEE_RATE_BPS,
+    gatewayFeeRateBps: DEFAULT_GATEWAY_FEE_RATE_BPS,
+    source: "PLATFORM_DEFAULT",
+    defaultPlatformFeeRateBps: DEFAULT_PLATFORM_FEE_RATE_BPS,
+    defaultGatewayFeeRateBps: DEFAULT_GATEWAY_FEE_RATE_BPS,
+  });
+  const [feeDetailsOpen, setFeeDetailsOpen] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchOrganizerEffectiveFeeRates(controller.signal)
+      .then((rates) => setFeeRates(rates))
+      .catch(() => {
+        // Giu muc phi mac dinh neu nguoi dung chua dang nhap hoac dang tai.
+      });
+    return () => controller.abort();
+  }, []);
 
   const venue = useMemo(
     () => CURATED_VENUES.find((v) => v.id === venueId) ?? defaultVenue,
@@ -490,6 +520,16 @@ export function CreateEventWizardPage() {
         0,
       ),
     [activeTiers],
+  );
+  const estimatedPlatformFee = Math.round(
+    (totalRevenue * feeRates.platformFeeRateBps) / 10000,
+  );
+  const estimatedGatewayFee = Math.round(
+    (totalRevenue * feeRates.gatewayFeeRateBps) / 10000,
+  );
+  const estimatedNetRevenue = Math.max(
+    0,
+    totalRevenue - estimatedPlatformFee - estimatedGatewayFee,
   );
 
   const goToStep = (next: 1 | 2 | 3) => {
@@ -1238,6 +1278,90 @@ export function CreateEventWizardPage() {
                   {formatVndCurrency(totalRevenue)}
                 </strong>
               </span>
+            </div>
+
+            {/* Dự toán thực nhận sau phí (thu gọn, bấm để xem chi tiết) */}
+            <div
+              aria-label="Dự toán phí và doanh thu thực nhận"
+              className="space-y-3 rounded-2xl border border-border bg-muted p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13px] font-semibold text-muted-foreground">
+                    Thực nhận dự kiến:
+                  </span>
+                  <strong className="text-[17px] font-semibold text-success tabular-nums">
+                    {formatVndCurrency(estimatedNetRevenue)}
+                  </strong>
+                  <Badge
+                    variant={
+                      feeRates.platformFeeRateBps === 0 ? "success" : "neutral"
+                    }
+                    className={cn(
+                      feeRates.platformFeeRateBps > 0 &&
+                        feeRates.source === "ORGANIZER_CUSTOM" &&
+                        "bg-accent text-accent-foreground",
+                    )}
+                  >
+                    {feeRates.platformFeeRateBps === 0
+                      ? "Miễn phí nền tảng"
+                      : feeRates.source === "ORGANIZER_CUSTOM"
+                        ? `Ưu đãi riêng ${formatBpsPercent(feeRates.platformFeeRateBps)} + ${formatBpsPercent(feeRates.gatewayFeeRateBps)} VNPay`
+                        : `Phí ${formatBpsPercent(feeRates.platformFeeRateBps)} + ${formatBpsPercent(feeRates.gatewayFeeRateBps)} VNPay`}
+                  </Badge>
+                </div>
+
+                <button
+                  type="button"
+                  aria-expanded={feeDetailsOpen}
+                  onClick={() => setFeeDetailsOpen((prev) => !prev)}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-background px-4 text-[13px] font-semibold text-foreground shadow-sm transition-colors hover:bg-fill motion-reduce:transition-none"
+                >
+                  <span>{feeDetailsOpen ? "Thu gọn" : "Chi tiết phí"}</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={cn(
+                      "size-4 transition-transform duration-150 motion-reduce:transition-none",
+                      feeDetailsOpen && "rotate-180",
+                    )}
+                  />
+                </button>
+              </div>
+
+              {feeDetailsOpen && (
+                <div className="space-y-2 border-t border-border pt-3 text-[15px]">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-muted-foreground">
+                      Doanh thu bán vé tối đa
+                    </span>
+                    <strong className="font-semibold tabular-nums text-foreground">
+                      {formatVndCurrency(totalRevenue)}
+                    </strong>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-muted-foreground">
+                      Phí nền tảng TicketHub (
+                      {formatBpsPercent(feeRates.platformFeeRateBps)})
+                    </span>
+                    <strong className="font-semibold tabular-nums text-foreground">
+                      - {formatVndCurrency(estimatedPlatformFee)}
+                    </strong>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-muted-foreground">
+                      Phí cổng thanh toán VNPay (
+                      {formatBpsPercent(feeRates.gatewayFeeRateBps)})
+                    </span>
+                    <strong className="font-semibold tabular-nums text-foreground">
+                      - {formatVndCurrency(estimatedGatewayFee)}
+                    </strong>
+                  </div>
+                  <p className="pt-1 text-[13px] text-muted-foreground">
+                    Mức phí được cố định cho sự kiện này tại thời điểm tạo mới
+                    và khấu trừ khi đối soát quyết toán.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         )}

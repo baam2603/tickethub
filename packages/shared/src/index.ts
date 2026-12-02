@@ -16,3 +16,4 @@ export * from "./schemas/checkout.schema";
 export * from "./schemas/public-event.schema";
 export * from "./schemas/favorite.schema";
 export * from "./schemas/promotion.schema";
+export * from "./schemas/fee-config.schema";

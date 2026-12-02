@@ -60,3 +60,9 @@ export function formatTimeVi(date: Date | string): string {
 export function formatNumberVi(value: number): string {
   return new Intl.NumberFormat("vi-VN").format(value);
 }
+
+/** Dinh dang basis points (vi du 500 -> "5,00%") theo chuan tieng Viet. */
+export function formatBpsPercent(bps: number): string {
+  const safe = Number.isFinite(bps) ? bps : 0;
+  return `${(safe / 100).toFixed(2).replace(".", ",")}%`;
+}

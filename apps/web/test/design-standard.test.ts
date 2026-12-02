@@ -65,7 +65,15 @@ const STANDARD_FILES = [
     "report-exports",
     "report-filter-dialog",
     "staff-dialogs",
+    "event-switcher-dialog",
+    "payout-history-view",
   ].map((name) => `features/organizer/ui/${name}.tsx`),
+  ...[
+    "settlement-dashboard",
+    "fee-settings-view",
+    "payout-view",
+    "reconciliation-view",
+  ].map((name) => `features/settlement/ui/${name}.tsx`),
 ];
 const LOGO = "shared/ui/logo.tsx";
 

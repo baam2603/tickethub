@@ -343,21 +343,23 @@ Chỉ mục:
 
 Lưu hồ sơ pháp lý của ban tổ chức để quản trị viên kiểm duyệt.
 
-| Cột                  | Kiểu         | Ràng buộc                                                                                                  | Diễn giải                                 |
-| :------------------- | :----------- | :--------------------------------------------------------------------------------------------------------- | :---------------------------------------- |
-| id                   | UUID         | PRIMARY KEY DEFAULT gen_random_uuid()                                                                      | Khóa chính                                |
-| user_id              | UUID         | NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE                                                     | Khóa ngoại người dùng                     |
-| organization_name    | VARCHAR(255) | NOT NULL                                                                                                   | Tên đơn vị tổ chức                        |
-| tax_code             | VARCHAR(50)  | NOT NULL                                                                                                   | Mã số thuế                                |
-| business_license_url | VARCHAR(500) | NOT NULL                                                                                                   | Đường dẫn giấy phép kinh doanh trên S3/R2 |
-| representative_name  | VARCHAR(150) | NOT NULL                                                                                                   | Người đại diện theo pháp luật             |
-| status               | VARCHAR(25)  | NOT NULL DEFAULT 'PENDING_VERIFICATION' CHECK (status IN ('PENDING_VERIFICATION', 'VERIFIED', 'REJECTED')) | Trạng thái phê duyệt                      |
-| rejection_reason     | TEXT         | NULL                                                                                                       | Lý do từ chối hồ sơ                       |
-| verified_by          | UUID         | NULL REFERENCES users(id)                                                                                  | Quản trị viên kiểm duyệt                  |
-| verified_at          | TIMESTAMPTZ  | NULL                                                                                                       | Thời điểm phê duyệt                       |
-| version              | INT          | NOT NULL DEFAULT 1                                                                                         | Phiên bản dùng cho optimistic locking     |
-| created_at           | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                                                                     | Thời điểm tạo                             |
-| updated_at           | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                                                                     | Thời điểm cập nhật cuối                   |
+| Cột                          | Kiểu         | Ràng buộc                                                                                                  | Diễn giải                                 |
+| :--------------------------- | :----------- | :--------------------------------------------------------------------------------------------------------- | :---------------------------------------- |
+| id                           | UUID         | PRIMARY KEY DEFAULT gen_random_uuid()                                                                      | Khóa chính                                |
+| user_id                      | UUID         | NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE                                                     | Khóa ngoại người dùng                     |
+| organization_name            | VARCHAR(255) | NOT NULL                                                                                                   | Tên đơn vị tổ chức                        |
+| tax_code                     | VARCHAR(50)  | NOT NULL                                                                                                   | Mã số thuế                                |
+| business_license_url         | VARCHAR(500) | NOT NULL                                                                                                   | Đường dẫn giấy phép kinh doanh trên S3/R2 |
+| representative_name          | VARCHAR(150) | NOT NULL                                                                                                   | Người đại diện theo pháp luật             |
+| status                       | VARCHAR(25)  | NOT NULL DEFAULT 'PENDING_VERIFICATION' CHECK (status IN ('PENDING_VERIFICATION', 'VERIFIED', 'REJECTED')) | Trạng thái phê duyệt                      |
+| rejection_reason             | TEXT         | NULL                                                                                                       | Lý do từ chối hồ sơ                       |
+| custom_platform_fee_rate_bps | INT          | NULL                                                                                                       | Mức phí nền tảng ưu đãi riêng (basis pts) |
+| custom_gateway_fee_rate_bps  | INT          | NULL                                                                                                       | Mức phí cổng ưu đãi riêng (basis pts)     |
+| verified_by                  | UUID         | NULL REFERENCES users(id)                                                                                  | Quản trị viên kiểm duyệt                  |
+| verified_at                  | TIMESTAMPTZ  | NULL                                                                                                       | Thời điểm phê duyệt                       |
+| version                      | INT          | NOT NULL DEFAULT 1                                                                                         | Phiên bản dùng cho optimistic locking     |
+| created_at                   | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                                                                     | Thời điểm tạo                             |
+| updated_at                   | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                                                                     | Thời điểm cập nhật cuối                   |
 
 ### venues
 
@@ -419,31 +421,33 @@ CREATE INDEX idx_venue_layouts_map_key ON venue_layouts(map_key);
 
 Lưu thông tin sự kiện, địa điểm và chính sách hoàn vé.
 
-| Cột                 | Kiểu         | Ràng buộc                                                                                                                | Diễn giải                                              |
-| :------------------ | :----------- | :----------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
-| id                  | UUID         | PRIMARY KEY DEFAULT gen_random_uuid()                                                                                    | Khóa chính                                             |
-| organizer_id        | UUID         | NOT NULL REFERENCES organizer_profiles(id)                                                                               | Ban tổ chức sự kiện                                    |
-| venue_id            | UUID         | NULL REFERENCES venues(id)                                                                                               | Khóa ngoại địa điểm chuẩn (nếu chọn từ Curated Venues) |
-| venue_layout_id     | UUID         | NULL REFERENCES venue_layouts(id)                                                                                        | Khóa ngoại mẫu sơ đồ khán đài SVG tương ứng            |
-| title               | VARCHAR(255) | NOT NULL                                                                                                                 | Tên sự kiện                                            |
-| slug                | VARCHAR(255) | NOT NULL UNIQUE                                                                                                          | Định danh đường dẫn                                    |
-| description         | TEXT         | NOT NULL                                                                                                                 | Nội dung mô tả sự kiện                                 |
-| category            | VARCHAR(50)  | NOT NULL                                                                                                                 | Thể loại sự kiện                                       |
-| banner_url          | VARCHAR(500) | NOT NULL                                                                                                                 | Đường dẫn ảnh sự kiện                                  |
-| venue_name          | VARCHAR(255) | NOT NULL                                                                                                                 | Tên địa điểm tổ chức                                   |
-| venue_address       | TEXT         | NOT NULL                                                                                                                 | Địa chỉ địa điểm                                       |
-| city                | VARCHAR(100) | NOT NULL                                                                                                                 | Tỉnh hoặc thành phố                                    |
-| map_key             | VARCHAR(100) | NULL                                                                                                                     | Khóa sơ đồ khu vực phía web                            |
-| start_time          | TIMESTAMPTZ  | NOT NULL                                                                                                                 | Thời gian bắt đầu sự kiện                              |
-| end_time            | TIMESTAMPTZ  | NOT NULL CHECK (end_time > start_time)                                                                                   | Thời gian kết thúc sự kiện                             |
-| gate_opening_time   | TIMESTAMPTZ  | NOT NULL CHECK (gate_opening_time <= start_time)                                                                         | Thời gian mở cổng soát vé                              |
-| status              | VARCHAR(25)  | NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'PENDING_APPROVAL', 'PUBLISHED', 'ENDED', 'CANCELLED', 'SUSPENDED')) | Trạng thái sự kiện                                     |
-| rejection_reason    | TEXT         | NULL                                                                                                                     | Lý do quản trị viên từ chối                            |
-| refund_policy_type  | VARCHAR(25)  | NOT NULL DEFAULT 'FLEXIBLE' CHECK (refund_policy_type IN ('STRICT', 'FLEXIBLE', 'CUSTOM', 'NO_REFUND'))                  | Loại chính sách hoàn vé                                |
-| refund_policy_rules | JSONB        | NOT NULL DEFAULT '[]'::jsonb                                                                                             | Các mốc thời gian và tỷ lệ hoàn tiền                   |
-| version             | INT          | NOT NULL DEFAULT 1                                                                                                       | Phiên bản dùng cho optimistic locking                  |
-| created_at          | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                                                                                   | Thời điểm tạo                                          |
-| updated_at          | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                                                                                   | Thời điểm cập nhật cuối                                |
+| Cột                   | Kiểu         | Ràng buộc                                                                                                                | Diễn giải                                              |
+| :-------------------- | :----------- | :----------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
+| id                    | UUID         | PRIMARY KEY DEFAULT gen_random_uuid()                                                                                    | Khóa chính                                             |
+| organizer_id          | UUID         | NOT NULL REFERENCES organizer_profiles(id)                                                                               | Ban tổ chức sự kiện                                    |
+| venue_id              | UUID         | NULL REFERENCES venues(id)                                                                                               | Khóa ngoại địa điểm chuẩn (nếu chọn từ Curated Venues) |
+| venue_layout_id       | UUID         | NULL REFERENCES venue_layouts(id)                                                                                        | Khóa ngoại mẫu sơ đồ khán đài SVG tương ứng            |
+| title                 | VARCHAR(255) | NOT NULL                                                                                                                 | Tên sự kiện                                            |
+| slug                  | VARCHAR(255) | NOT NULL UNIQUE                                                                                                          | Định danh đường dẫn                                    |
+| description           | TEXT         | NOT NULL                                                                                                                 | Nội dung mô tả sự kiện                                 |
+| category              | VARCHAR(50)  | NOT NULL                                                                                                                 | Thể loại sự kiện                                       |
+| banner_url            | VARCHAR(500) | NOT NULL                                                                                                                 | Đường dẫn ảnh sự kiện                                  |
+| venue_name            | VARCHAR(255) | NOT NULL                                                                                                                 | Tên địa điểm tổ chức                                   |
+| venue_address         | TEXT         | NOT NULL                                                                                                                 | Địa chỉ địa điểm                                       |
+| city                  | VARCHAR(100) | NOT NULL                                                                                                                 | Tỉnh hoặc thành phố                                    |
+| map_key               | VARCHAR(100) | NULL                                                                                                                     | Khóa sơ đồ khu vực phía web                            |
+| start_time            | TIMESTAMPTZ  | NOT NULL                                                                                                                 | Thời gian bắt đầu sự kiện                              |
+| end_time              | TIMESTAMPTZ  | NOT NULL CHECK (end_time > start_time)                                                                                   | Thời gian kết thúc sự kiện                             |
+| gate_opening_time     | TIMESTAMPTZ  | NOT NULL CHECK (gate_opening_time <= start_time)                                                                         | Thời gian mở cổng soát vé                              |
+| status                | VARCHAR(25)  | NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'PENDING_APPROVAL', 'PUBLISHED', 'ENDED', 'CANCELLED', 'SUSPENDED')) | Trạng thái sự kiện                                     |
+| rejection_reason      | TEXT         | NULL                                                                                                                     | Lý do quản trị viên từ chối                            |
+| refund_policy_type    | VARCHAR(25)  | NOT NULL DEFAULT 'FLEXIBLE' CHECK (refund_policy_type IN ('STRICT', 'FLEXIBLE', 'CUSTOM', 'NO_REFUND'))                  | Loại chính sách hoàn vé                                |
+| refund_policy_rules   | JSONB        | NOT NULL DEFAULT '[]'::jsonb                                                                                             | Các mốc thời gian và tỷ lệ hoàn tiền                   |
+| platform_fee_rate_bps | INT          | NOT NULL DEFAULT 500                                                                                                     | Snapshot tỷ lệ phí nền tảng lúc tạo sự kiện (bps)      |
+| gateway_fee_rate_bps  | INT          | NOT NULL DEFAULT 150                                                                                                     | Snapshot tỷ lệ phí cổng lúc tạo sự kiện (bps)          |
+| version               | INT          | NOT NULL DEFAULT 1                                                                                                       | Phiên bản dùng cho optimistic locking                  |
+| created_at            | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                                                                                   | Thời điểm tạo                                          |
+| updated_at            | TIMESTAMPTZ  | NOT NULL DEFAULT now()                                                                                                   | Thời điểm cập nhật cuối                                |
 
 Chỉ mục:
 
@@ -710,22 +714,36 @@ Bảng `event_staff`:
 
 Ghi nhận các khoản quyết toán chi trả cho ban tổ chức sau sự kiện.
 
-| Cột              | Kiểu          | Ràng buộc                                                                    | Diễn giải                    |
-| :--------------- | :------------ | :--------------------------------------------------------------------------- | :--------------------------- |
-| id               | UUID          | PRIMARY KEY DEFAULT gen_random_uuid()                                        | Khóa chính                   |
-| organizer_id     | UUID          | NOT NULL REFERENCES organizer_profiles(id)                                   | Khóa ngoại ban tổ chức       |
-| event_id         | UUID          | NOT NULL REFERENCES events(id)                                               | Khóa ngoại sự kiện           |
-| total_revenue    | NUMERIC(14,2) | NOT NULL                                                                     | Tổng doanh thu vé            |
-| platform_fee     | NUMERIC(14,2) | NOT NULL                                                                     | Phí nền tảng khấu trừ        |
-| gateway_fee      | NUMERIC(14,2) | NOT NULL                                                                     | Phí cổng thanh toán khấu trừ |
-| refund_deduction | NUMERIC(14,2) | NOT NULL                                                                     | Số tiền hoàn vé khấu trừ     |
-| net_payout       | NUMERIC(14,2) | NOT NULL                                                                     | Số tiền thực chi trả         |
-| status           | VARCHAR(20)   | NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'HOLD', 'PAID_OUT')) | Trạng thái chi trả           |
-| hold_reason      | TEXT          | NULL                                                                         | Lý do tạm giữ chi trả        |
-| paid_out_at      | TIMESTAMPTZ   | NULL                                                                         | Thời điểm chuyển khoản       |
-| approved_by      | UUID          | NULL REFERENCES users(id)                                                    | Quản trị viên duyệt          |
-| created_at       | TIMESTAMPTZ   | NOT NULL DEFAULT now()                                                       | Thời điểm tạo                |
-| updated_at       | TIMESTAMPTZ   | NOT NULL DEFAULT now()                                                       | Thời điểm cập nhật cuối      |
+| Cột                   | Kiểu          | Ràng buộc                                                                    | Diễn giải                                 |
+| :-------------------- | :------------ | :--------------------------------------------------------------------------- | :---------------------------------------- |
+| id                    | UUID          | PRIMARY KEY DEFAULT gen_random_uuid()                                        | Khóa chính                                |
+| organizer_id          | UUID          | NOT NULL REFERENCES organizer_profiles(id)                                   | Khóa ngoại ban tổ chức                    |
+| event_id              | UUID          | NOT NULL REFERENCES events(id)                                               | Khóa ngoại sự kiện                        |
+| total_revenue         | NUMERIC(14,2) | NOT NULL                                                                     | Tổng doanh thu vé                         |
+| platform_fee          | NUMERIC(14,2) | NOT NULL                                                                     | Phí nền tảng khấu trừ                     |
+| gateway_fee           | NUMERIC(14,2) | NOT NULL                                                                     | Phí cổng thanh toán khấu trừ              |
+| platform_fee_rate_bps | INT           | NOT NULL DEFAULT 500                                                         | Tỷ lệ phí nền tảng đã áp dụng (basis pts) |
+| gateway_fee_rate_bps  | INT           | NOT NULL DEFAULT 150                                                         | Tỷ lệ phí cổng đã áp dụng (basis pts)     |
+| refund_deduction      | NUMERIC(14,2) | NOT NULL                                                                     | Số tiền hoàn vé khấu trừ                  |
+| net_payout            | NUMERIC(14,2) | NOT NULL                                                                     | Số tiền thực chi trả                      |
+| status                | VARCHAR(20)   | NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'HOLD', 'PAID_OUT')) | Trạng thái chi trả                        |
+| hold_reason           | TEXT          | NULL                                                                         | Lý do tạm giữ chi trả                     |
+| paid_out_at           | TIMESTAMPTZ   | NULL                                                                         | Thời điểm chuyển khoản                    |
+| approved_by           | UUID          | NULL REFERENCES users(id)                                                    | Quản trị viên duyệt                       |
+| created_at            | TIMESTAMPTZ   | NOT NULL DEFAULT now()                                                       | Thời điểm tạo                             |
+| updated_at            | TIMESTAMPTZ   | NOT NULL DEFAULT now()                                                       | Thời điểm cập nhật cuối                   |
+
+### platform_fee_settings
+
+Lưu cấu hình biểu phí mặc định toàn sàn để tính phí nền tảng và phí cổng thanh toán khi khởi tạo sự kiện mới.
+
+| Cột                           | Kiểu        | Ràng buộc                     | Diễn giải                                  |
+| :---------------------------- | :---------- | :---------------------------- | :----------------------------------------- |
+| id                            | VARCHAR(32) | PRIMARY KEY DEFAULT 'default' | Định danh cấu hình ('default')             |
+| default_platform_fee_rate_bps | INT         | NOT NULL DEFAULT 500          | Tỷ lệ phí nền tảng mặc định (basis points) |
+| default_gateway_fee_rate_bps  | INT         | NOT NULL DEFAULT 150          | Tỷ lệ phí cổng mặc định (basis points)     |
+| updated_by                    | UUID        | NULL REFERENCES users(id)     | Quản trị viên cập nhật gần nhất            |
+| updated_at                    | TIMESTAMPTZ | NOT NULL DEFAULT now()        | Thời điểm cập nhật cuối                    |
 
 ### audit_log
 

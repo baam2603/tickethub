@@ -28,7 +28,7 @@ export function AdminAccess({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-muted/30 text-foreground md:h-dvh md:flex-row md:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-checkout-page text-foreground md:h-dvh md:flex-row md:overflow-hidden">
       <AdminSidebar />
       <main className="flex min-w-0 flex-1 flex-col md:overflow-auto">
         <QueryProvider>{children}</QueryProvider>

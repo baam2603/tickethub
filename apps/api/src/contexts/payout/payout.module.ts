@@ -7,13 +7,16 @@ import {
 } from "@nestjs/common";
 import { env } from "../../config/env.config";
 import { IdentityModule } from "../identity/identity.module";
+import { FeeConfigService } from "./application/fee-config.service";
 import { PayoutCommands } from "./application/payout-commands.service";
 import { PayoutQueries } from "./application/payout-queries.service";
 import { ReconciliationCommands } from "./application/reconciliation-commands.service";
 import { ReconciliationQueries } from "./application/reconciliation-queries.service";
 import { SettlementReports } from "./application/settlement-reports.service";
 import { ActiveSettlementAdminGuard } from "./interface/active-settlement-admin.guard";
+import { AdminFeeConfigController } from "./interface/admin-fee-config.controller";
 import { AdminPayoutsController } from "./interface/admin-payouts.controller";
+import { OrganizerFeeRatesController } from "./interface/organizer-fee-rates.controller";
 import { OrganizerPayoutsController } from "./interface/organizer-payouts.controller";
 import { SettlementController } from "./interface/settlement.controller";
 import { createPayoutServices } from "./payout.composition";
@@ -35,19 +38,27 @@ const from = <K extends keyof PayoutServices>(
   imports: [IdentityModule],
   controllers: [
     AdminPayoutsController,
+    AdminFeeConfigController,
     OrganizerPayoutsController,
+    OrganizerFeeRatesController,
     SettlementController,
   ],
   providers: [
     ActiveSettlementAdminGuard,
     { provide: PAYOUT_SERVICES, useFactory: () => createPayoutServices() },
     from(PayoutCommands, "commands"),
+    from(FeeConfigService, "feeConfig"),
     from(PayoutQueries, "queries"),
     from(ReconciliationQueries, "reconciliations"),
     from(ReconciliationCommands, "reconciliationCommands"),
     from(SettlementReports, "reports"),
   ],
-  exports: [PayoutCommands, PayoutQueries, ReconciliationQueries],
+  exports: [
+    PayoutCommands,
+    PayoutQueries,
+    ReconciliationQueries,
+    FeeConfigService,
+  ],
 })
 export class PayoutModule implements OnModuleInit, OnModuleDestroy {
   private refreshTimer: NodeJS.Timeout | undefined;

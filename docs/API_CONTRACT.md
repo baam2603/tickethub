@@ -1198,6 +1198,37 @@ Tính toán lại các con số doanh thu, tiền hoàn và phí cho lệnh chi 
 - Header: `Authorization: Bearer <adminToken>`
 - Response 200: Lệnh chi trả với các con số cập nhật mới nhất.
 
+#### `GET /api/v1/admin/fee-settings`
+
+Lấy biểu phí mặc định toàn sàn hiện tại, danh sách Ban tổ chức đã xác minh KYC (kèm mức phí ưu đãi riêng nếu có) và danh sách sự kiện kèm snapshot biểu phí và trạng thái quyết toán.
+
+- Header: `Authorization: Bearer <adminToken>`
+- Response 200: `{ "success": true, "data": { "settings": { ... }, "organizers": [ ... ], "events": [ ... ] } }`.
+
+#### `PATCH /api/v1/admin/fee-settings`
+
+Cập nhật biểu phí mặc định toàn sàn cho các sự kiện tạo mới và ghi nhật ký `audit_log` (không ảnh hưởng tới các sự kiện đã tạo trước đó).
+
+- Header: `Authorization: Bearer <adminToken>`
+- Request body: `{ "defaultPlatformFeeRateBps": 450, "defaultGatewayFeeRateBps": 150, "reason": "Điều chỉnh biểu phí chuẩn" }`
+- Response 200: Bản ghi cấu hình biểu phí mới nhất.
+
+#### `PATCH /api/v1/admin/organizers/:organizerId/fee-rates`
+
+Đặt hoặc gỡ mức phí ưu đãi riêng (`null` để quay về mức mặc định toàn sàn) cho một Ban tổ chức và ghi nhật ký `audit_log`.
+
+- Header: `Authorization: Bearer <adminToken>`
+- Request body: `{ "customPlatformFeeRateBps": 350, "customGatewayFeeRateBps": 150, "reason": "Ưu đãi đối tác chiến lược" }`
+- Response 200: Thông tin biểu phí riêng và biểu phí hiệu lực của Ban tổ chức.
+
+#### `PATCH /api/v1/admin/events/:eventId/fee-rates`
+
+Ghi đè mức phí riêng cho một sự kiện cụ thể và ghi nhật ký `audit_log`. Chặn với lỗi `409 PAYOUT_ALREADY_PAID_OUT` nếu lệnh chi trả của sự kiện đã ở trạng thái `PAID_OUT`.
+
+- Header: `Authorization: Bearer <adminToken>`
+- Request body: `{ "platformFeeRateBps": 300, "gatewayFeeRateBps": 150, "reason": "Áp dụng gói hỗ trợ sự kiện cộng đồng" }`
+- Response 200: Thông tin snapshot biểu phí mới của sự kiện.
+
 #### `POST /api/v1/admin/venues`
 
 Quản trị viên tạo mới hoặc nhập một địa điểm tổ chức chuẩn vào hệ thống.
@@ -1408,7 +1439,14 @@ Ban tổ chức tra cứu danh sách các khoản quyết toán chi trả của 
 
 - Header: `Authorization: Bearer <organizerToken>`
 - Query params: `page`, `limit`
-- Response 200: Danh sách các lệnh chi trả kèm số tiền thực nhận (`netPayout`) và trạng thái.
+- Response 200: Danh sách các lệnh chi trả kèm tỷ lệ phí (`platformFeeRateBps`, `gatewayFeeRateBps`), số tiền thực nhận (`netPayout`), `holdReason` và trạng thái.
+
+#### `GET /api/v1/organizer/fee-rates`
+
+Ban tổ chức tra cứu biểu phí hiệu lực hiện tại sẽ được đóng băng khi khởi tạo sự kiện mới (ưu tiên mức ưu đãi riêng của BTC nếu có, ngược lại dùng mức mặc định toàn sàn).
+
+- Header: `Authorization: Bearer <organizerToken>`
+- Response 200: `{ "success": true, "data": { "platformFeeRateBps": 500, "gatewayFeeRateBps": 150, "source": "PLATFORM_DEFAULT", "defaultPlatformFeeRateBps": 500, "defaultGatewayFeeRateBps": 150 } }`.
 
 ---
 
@@ -1545,7 +1583,7 @@ refundedAmount, netRevenue, validTickets, refreshedAt. Hỗ trợ bộ lọc bá
 GET reports nhận fromDate/toDate (YYYY-MM-DD, cả hai hoặc không có), ticketTypeId, voucherCode.
 POST exports nhận cùng bộ lọc và format, lưu bộ lọc bền vững cho worker. Không truyền lọc giữ hành vi toàn sự kiện.
 Tiền hoàn theo ngày COMPLETED, tiền thu theo ngày thanh toán; kỳ có thể có net âm.
-`analytics.fees` trả `FINALIZED` kèm phí và số tiền quyết toán khi báo cáo toàn sự kiện có duy nhất một lệnh `PAID_OUT`. Các báo cáo có lọc và sự kiện chưa có một quyết toán xác định trả `NOT_CONFIGURED` với giá trị null. `net_revenue` là tiền sau hoàn và trước phí.
+`analytics.fees` trả `FINALIZED` kèm phí và số tiền quyết toán khi báo cáo toàn sự kiện có duy nhất một lệnh `PAID_OUT`. Các báo cáo có lọc và sự kiện chưa có một quyết toán xác định trả `NOT_CONFIGURED` với giá trị null. Song song đó, `analytics.feeEstimate` trả `FINALIZED` khi đã chi trả hoặc `ESTIMATED` tính theo snapshot `platformFeeRateBps` và `gatewayFeeRateBps` của chính sự kiện khi đọc báo cáo toàn sự kiện (hoặc `null` khi có bộ lọc). `net_revenue` là tiền sau hoàn và trước phí.
 API đọc báo cáo, người mua, voucher và tạo export trả 403 `REPORT_ACCESS_DENIED` cho sự kiện ngoài phạm vi. Tra cứu job riêng vẫn che tài nguyên bằng HTTP 404.
 GET reports trả tối đa 10000 dòng chi tiết; vượt mức vẫn trả 200 với `summary`, `sales` rỗng và `salesTooLarge: true`. Xuất nền tối đa 100000 dòng,
 vượt trả job FAILED REPORT_TOO_LARGE để tránh xuất thiếu dòng.
