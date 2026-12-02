@@ -22,6 +22,7 @@ import type {
   RefundNotifier,
   RefundQueryPort,
   RefundUnitOfWork,
+  StoredIdempotentRefund,
 } from "../domain/refund.ports";
 
 /**
@@ -31,6 +32,31 @@ import type {
 function isUniqueViolation(error: unknown): boolean {
   const e = error as { code?: string; cause?: { code?: string } } | null;
   return e?.code === "23505" || e?.cause?.code === "23505";
+}
+
+function normalizeTicketIds(ids: readonly string[]): string[] {
+  return [...new Set(ids)].sort();
+}
+
+function sameTicketSet(a: readonly string[], b: readonly string[]): boolean {
+  const left = normalizeTicketIds(a);
+  const right = normalizeTicketIds(b);
+  return (
+    left.length === right.length && left.every((id, idx) => id === right[idx])
+  );
+}
+
+function resolveIdempotentReplay(
+  stored: StoredIdempotentRefund,
+  dto: RefundExecuteRequest,
+): RefundExecuteResponse {
+  if (
+    stored.response.orderId !== dto.orderId ||
+    (stored.ticketIds && !sameTicketSet(stored.ticketIds, dto.ticketIds))
+  ) {
+    throw refundErrors.idempotencyConflict();
+  }
+  return stored.response;
 }
 
 export class RequestRefundUseCase {
@@ -50,11 +76,7 @@ export class RequestRefundUseCase {
       scopedKey,
       actor.userId,
     );
-    if (replay) {
-      if (replay.orderId !== dto.orderId)
-        throw refundErrors.idempotencyConflict();
-      return replay;
-    }
+    if (replay) return resolveIdempotentReplay(replay, dto);
 
     let outcome: {
       response: RefundExecuteResponse;
@@ -178,7 +200,12 @@ export class RequestRefundUseCase {
           cancelledTicketCount: dto.ticketIds.length,
           orderStatus,
         };
-        await tx.saveIdempotentResponse(scopedKey, actor.userId, response);
+        await tx.saveIdempotentResponse(
+          scopedKey,
+          actor.userId,
+          response,
+          normalizeTicketIds(dto.ticketIds),
+        );
 
         const seatIdsByEvent = new Map<string, string[]>();
         for (const t of requestedTickets) {
@@ -196,11 +223,8 @@ export class RequestRefundUseCase {
           scopedKey,
           actor.userId,
         );
-        if (concurrentReplay) {
-          if (concurrentReplay.orderId !== dto.orderId)
-            throw refundErrors.idempotencyConflict();
-          return concurrentReplay;
-        }
+        if (concurrentReplay)
+          return resolveIdempotentReplay(concurrentReplay, dto);
       }
       throw error;
     }

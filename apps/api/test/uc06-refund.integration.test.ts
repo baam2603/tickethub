@@ -451,8 +451,41 @@ describe("UC06: Ticket Cancellation & Automated Refund Integration Tests", () =>
       ticketIds: [t1!.id],
       reason: "Ke hoach ca nhan thay doi",
     });
-    assert.equal(replayRes.refundId, executeRes1.refundId);
-    assert.equal(replayRes.refundAmount, executeRes1.refundAmount);
+    assert.deepEqual(replayRes, executeRes1);
+
+    // Reusing the same Idempotency-Key on the same order with different ticketIds must fail
+    await assert.rejects(
+      () =>
+        refundsController.request(buyer1User, idempKey1, {
+          orderId: order!.id,
+          ticketIds: [t2!.id],
+          reason: "Dung lai khoa cho ve khac",
+        }),
+      (err: unknown) =>
+        err instanceof ConflictException &&
+        err.message === "REFUND_IDEMPOTENCY_KEY_CONFLICT",
+    );
+    assert.equal(
+      (
+        await db.query.tickets.findFirst({
+          where: eq(tickets.id, t2!.id),
+        })
+      )?.status,
+      TicketStatus.SOLD,
+    );
+
+    // Reusing the same Idempotency-Key on a different orderId must also fail
+    await assert.rejects(
+      () =>
+        refundsController.request(buyer1User, idempKey1, {
+          orderId: randomUUID(),
+          ticketIds: [t2!.id],
+          reason: "Dung lai khoa cho don khac",
+        }),
+      (err: unknown) =>
+        err instanceof ConflictException &&
+        err.message === "REFUND_IDEMPOTENCY_KEY_CONFLICT",
+    );
 
     // Verify DB still only has 1 refund record (no duplicate execution)
     const refundsCountAfterReplay = await db.query.refunds.findMany({
