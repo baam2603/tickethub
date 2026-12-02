@@ -1,3 +1,4 @@
+import type { AdminTransactionPage } from "@tickethub/shared";
 import { apiClient } from "@/shared/api/client";
 import type {
   PayoutRow,
@@ -37,5 +38,15 @@ export function updatePayout(
   return apiClient<unknown>(`/admin/payouts/${id}/${action}`, {
     method: "POST",
     body: JSON.stringify(action === "hold" ? { reason } : {}),
+  });
+}
+
+export function getAdminTransactions(
+  params: URLSearchParams,
+  signal: AbortSignal,
+) {
+  return apiClient<AdminTransactionPage>(`/admin/transactions?${params}`, {
+    cache: "no-store",
+    signal,
   });
 }
