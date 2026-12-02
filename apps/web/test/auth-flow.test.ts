@@ -63,6 +63,7 @@ describe("Identity auth flow: post-login redirect", () => {
       resolvePostLoginRedirect(null, "ORGANIZER"),
       "/organizer/events",
     );
+    assert.equal(resolvePostLoginRedirect(null, "GATE_STAFF"), "/gate/scanner");
     assert.equal(resolvePostLoginRedirect(null, "BUYER"), "/");
     assert.equal(resolvePostLoginRedirect(null, undefined), "/");
   });

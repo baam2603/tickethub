@@ -75,6 +75,7 @@ export function resolvePostLoginRedirect(
   if (isSafeInternalRedirect(redirectParam)) return redirectParam;
   if (role === "ADMIN") return "/admin";
   if (role === "ORGANIZER") return "/organizer/events";
+  if (role === "GATE_STAFF") return "/gate/scanner";
   return "/";
 }
 

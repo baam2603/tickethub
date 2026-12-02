@@ -74,6 +74,10 @@ const STANDARD_FILES = [
     "payout-view",
     "reconciliation-view",
   ].map((name) => `features/settlement/ui/${name}.tsx`),
+  ...["gate-header", "gate-feedback-banner", "gate-scanner-page"].map(
+    (name) => `features/gate/ui/${name}.tsx`,
+  ),
+  "app/(gate)/layout.tsx",
 ];
 const LOGO = "shared/ui/logo.tsx";
 

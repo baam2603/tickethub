@@ -20,6 +20,13 @@ export function accountMenuItems(role: UserRole): AccountMenuItem[] {
       HELP,
     ];
   }
+  if (role === UserRole.GATE_STAFF) {
+    return [
+      { href: "/gate/scanner", label: "Quét mã QR" },
+      { href: "/gate/lookup", label: "Tra cứu thủ công" },
+      HELP,
+    ];
+  }
   if (role === UserRole.BUYER) {
     return [
       { href: "/register?role=ORGANIZER", label: "Bán vé trên tickethub" },

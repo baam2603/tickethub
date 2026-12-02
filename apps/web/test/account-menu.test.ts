@@ -40,6 +40,14 @@ describe("Account menu", () => {
     assert.deepEqual(labels(UserRole.ADMIN), ["Cổng quản trị", "Trợ giúp"]);
   });
 
+  test("nhan vien soat ve co loi vao cong soat ve va tra cuu", () => {
+    assert.deepEqual(labels(UserRole.GATE_STAFF), [
+      "Quét mã QR",
+      "Tra cứu thủ công",
+      "Trợ giúp",
+    ]);
+  });
+
   test("moi lien ket tro toi route dang ton tai", () => {
     const known = new Set(routes(APP));
     for (const role of Object.values(UserRole)) {
